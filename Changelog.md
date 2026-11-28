@@ -3,6 +3,16 @@ Changelog:
 
 Southstar Browser 1.0.12-dev:
 ======
+* Canvas: a path whose points lie millions of pixels outside the canvas no
+  longer crashes the renderer. Cairo keeps path coordinates in 24.8 fixed
+  point, and a filled or clipped path reaching beyond about 8.4 million
+  device pixels, such as `moveTo(-1e7, 0); lineTo(1e7, 100); lineTo(0,
+  100); fill()` or a small path under a huge `scale()`, overflowed it and
+  crashed in `cairo_fill`; a slightly shorter one filled the whole canvas.
+  The canvas now holds every `moveTo`, `lineTo`, curve and `Path2D` point
+  within 2,097,152 device pixels (2^21) of the origin, after the current
+  transform, before Cairo sees it, so any edge spans at most 2^22 pixels.
+  Points within that range are passed on unchanged.
 * SVG: content drawn through `<use>` now takes the inherited painting and
   text properties (`color`, `fill`, `stroke`, their opacity, width, dash,
   cap, join and miter properties, `fill-rule`, `clip-rule`, `text-anchor`,

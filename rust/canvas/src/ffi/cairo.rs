@@ -7,6 +7,8 @@ use southstar_cairo as cairo;
 
 pub(crate) use cairo::{Extend, Filter, LineCap, LineJoin};
 
+const DEVICE_LIMIT: f64 = 2_097_152.0;
+
 fn matrix(m: [f64; 6]) -> cairo::Matrix {
     cairo::Matrix::new(m[0], m[1], m[2], m[3], m[4], m[5])
 }
@@ -226,15 +228,31 @@ impl Context {
         self.cr().in_stroke(x, y)
     }
 
+    fn within_device_limit(&self, x: f64, y: f64) -> (f64, f64) {
+        let (dx, dy) = self.cr().user_to_device(x, y);
+        if dx.abs() <= DEVICE_LIMIT && dy.abs() <= DEVICE_LIMIT {
+            return (x, y);
+        }
+        self.cr().device_to_user(
+            dx.clamp(-DEVICE_LIMIT, DEVICE_LIMIT),
+            dy.clamp(-DEVICE_LIMIT, DEVICE_LIMIT),
+        )
+    }
+
     pub fn move_to(&self, x: f64, y: f64) {
+        let (x, y) = self.within_device_limit(x, y);
         self.cr().move_to(x, y);
     }
 
     pub fn line_to(&self, x: f64, y: f64) {
+        let (x, y) = self.within_device_limit(x, y);
         self.cr().line_to(x, y);
     }
 
     pub fn curve_to(&self, c1: (f64, f64), c2: (f64, f64), to: (f64, f64)) {
+        let c1 = self.within_device_limit(c1.0, c1.1);
+        let c2 = self.within_device_limit(c2.0, c2.1);
+        let to = self.within_device_limit(to.0, to.1);
         self.cr().curve_to(c1.0, c1.1, c2.0, c2.1, to.0, to.1);
     }
 
@@ -378,8 +396,18 @@ impl Context {
     }
 
     pub fn append_path(&self, path: &Path) {
-        if path.is_ok() {
-            self.cr().append_path(&path.0);
+        if !path.is_ok() {
+            return;
+        }
+        for segment in path.0.segments() {
+            match segment {
+                cairo::PathSegment::MoveTo(x, y) => self.move_to(x, y),
+                cairo::PathSegment::LineTo(x, y) => self.line_to(x, y),
+                cairo::PathSegment::CurveTo([x1, y1, x2, y2, x, y]) => {
+                    self.curve_to((x1, y1), (x2, y2), (x, y));
+                }
+                cairo::PathSegment::ClosePath => self.close_path(),
+            }
         }
     }
 }
