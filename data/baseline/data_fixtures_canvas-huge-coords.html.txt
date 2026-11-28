@@ -1,0 +1,12 @@
+￼
+[image]
+fill: ok
+fill 1e9: ok
+fill 1e300: ok
+clip: ok
+stroke: ok
+scale: ok
+Path2D: ok
+Path2D string: ok
+curve: ok
+in range: ok

@@ -1,0 +1,70 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Canvas huge coordinates</title>
+<style>
+body { font: 16px sans-serif; margin: 0; padding: 16px; }
+</style>
+</head>
+<body>
+<canvas id="c" width="100" height="100"></canvas>
+<pre id="out"></pre>
+<script>
+var ctx = document.getElementById('c').getContext('2d');
+var lines = [];
+function alpha(x, y) { return ctx.getImageData(x, y, 1, 1).data[3]; }
+function triangle(reach) {
+  ctx.beginPath();
+  ctx.moveTo(-reach, 0);
+  ctx.lineTo(reach, 100);
+  ctx.lineTo(0, 100);
+}
+function check(name, draw, painted, clear) {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, 100, 100);
+  ctx.save();
+  draw();
+  ctx.restore();
+  var wrong = [];
+  painted.forEach(function (p) { if (alpha(p[0], p[1]) !== 255) wrong.push('blank at ' + p); });
+  clear.forEach(function (p) { if (alpha(p[0], p[1]) !== 0) wrong.push('painted at ' + p); });
+  lines.push(name + ': ' + (wrong.length ? 'wrong, ' + wrong.join(', ') : 'ok'));
+}
+var below = [[50, 52], [50, 90], [10, 70]];
+var above = [[50, 48], [50, 10], [90, 40]];
+check('fill', function () { triangle(1e7); ctx.fill(); }, below, above);
+check('fill 1e9', function () { triangle(1e9); ctx.fill(); }, below, above);
+check('fill 1e300', function () { triangle(1e300); ctx.fill(); }, below, above);
+check('clip', function () { triangle(1e9); ctx.clip(); ctx.fillRect(0, 0, 100, 100); }, below, above);
+check('stroke', function () {
+  triangle(1e9);
+  ctx.closePath();
+  ctx.lineWidth = 10;
+  ctx.stroke();
+}, [[50, 50], [50, 98]], [[50, 30], [50, 75]]);
+check('scale', function () { ctx.scale(1e6, 1); triangle(10); ctx.fill(); }, below, above);
+check('Path2D', function () {
+  var path = new Path2D();
+  path.moveTo(-10, 0);
+  path.lineTo(10, 100);
+  path.lineTo(0, 100);
+  ctx.scale(1e6, 1);
+  ctx.fill(path);
+}, below, above);
+check('Path2D string', function () {
+  ctx.scale(1e6, 1);
+  ctx.fill(new Path2D('M-10 0L10 100L0 100Z'));
+}, below, above);
+check('curve', function () {
+  ctx.beginPath();
+  ctx.moveTo(-1e9, 0);
+  ctx.bezierCurveTo(1e9, 0, -1e9, 100, 1e9, 100);
+  ctx.lineTo(0, 100);
+  ctx.fill();
+}, [], []);
+check('in range', function () { triangle(1e6); ctx.fill(); }, below, above);
+document.getElementById('out').textContent = lines.join('\n');
+</script>
+</body>
+</html>
