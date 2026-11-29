@@ -35,6 +35,9 @@ pub fn need_console(args: &[&CStr]) -> bool {
     args.iter().skip(1).any(|a| {
         is(a, b"--headless")
             || is(a, b"--print-config")
+            || is(a, b"--version")
+            || is(a, b"--help")
+            || is(a, b"-h")
             || is(a, b"--wpt")
             || [
                 &b"--dump="[..],
@@ -49,6 +52,69 @@ pub fn need_console(args: &[&CStr]) -> bool {
             .iter()
             .any(|p| has_prefix(a, p))
     })
+}
+
+fn option_given(args: &[&CStr], flags: &[&[u8]]) -> bool {
+    args.iter()
+        .skip(1)
+        .take_while(|a| !is(a, b"--"))
+        .any(|a| flags.iter().any(|flag| is(a, flag)))
+}
+
+pub fn version_wanted(args: &[&CStr]) -> bool {
+    option_given(args, &[b"--version"])
+}
+
+pub fn help_wanted(args: &[&CStr]) -> bool {
+    option_given(args, &[b"--help", b"-h"])
+}
+
+pub fn usage(version: &str) -> String {
+    format!(
+        concat!(
+            "Usage: southstar [OPTION...] [URL]\n",
+            "\n",
+            "Southstar Browser {version}: an independent web browser written in Rust.\n",
+            "\n",
+            "Window:\n",
+            "  --private                     open a private window\n",
+            "  --window-size=WxH             size of the first window\n",
+            "  --gsk-renderer=NAME           GTK renderer to use (e.g. ngl, vulkan,\n",
+            "                                cairo)\n",
+            "  --proxy=URL                   send requests through this proxy\n",
+            "  --single-process              run every tab's engine in the browser\n",
+            "                                process\n",
+            "  --enable-webgpu               allow WebGPU, where it is built in\n",
+            "  --no-watchdog                 run without the crash/hang supervisor\n",
+            "\n",
+            "Without a window (--headless):\n",
+            "  --headless                    load the page without a window\n",
+            "  --url=URL                     the page to load\n",
+            "  --dump=KIND                   print text, dom or layout; none; or\n",
+            "                                png:FILE, pdf:FILE or print:FILE to\n",
+            "                                save the page\n",
+            "  --viewport=W[xH]              viewport size in CSS pixels\n",
+            "  --viewport-height=H           viewport height\n",
+            "  --settle-ms=N                 wait N ms after loading for scripts\n",
+            "  --time-ms=N                   advance animations to N ms\n",
+            "  --eval=JS                     run a script in the page, print result\n",
+            "  --inspect=SELECTOR            print an element's computed layout\n",
+            "  --inspect-at=X,Y              print the element at a point\n",
+            "  --act=ACTIONS                 simulate input before dumping\n",
+            "  --debug[=LEVELS]              print engine diagnostics\n",
+            "  --wpt  --wpt-timeout-ms=N     run a web-platform-tests page\n",
+            "\n",
+            "Remote control:\n",
+            "  --mcp                         run the MCP server over stdio\n",
+            "  --remote-control              let the MCP server drive this window\n",
+            "\n",
+            "Other:\n",
+            "  --print-config                print the settings and exit\n",
+            "  --version                     print the version and exit\n",
+            "  -h, --help                    print this help and exit\n",
+        ),
+        version = version
+    )
 }
 
 pub fn proc_mode_wanted(args: &[&CStr]) -> bool {

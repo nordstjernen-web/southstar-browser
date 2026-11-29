@@ -33,6 +33,9 @@ pub fn args_need_console(args: &[Vec<u16>]) -> bool {
     args.iter().skip(1).any(|a| {
         equals(a, "--headless")
             || equals(a, "--print-config")
+            || equals(a, "--version")
+            || equals(a, "--help")
+            || equals(a, "-h")
             || [
                 "--dump=",
                 "--url=",

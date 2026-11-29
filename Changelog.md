@@ -3,6 +3,9 @@ Changelog:
 
 Southstar Browser 1.0.12-dev:
 ======
+* Command line: `southstar --help` (or `-h`) prints the options and
+  `southstar --version` the version, and both exit. Each used to open a
+  browser window, as an option the browser does not know does.
 * Canvas: a path whose points lie millions of pixels outside the canvas no
   longer crashes the renderer. Cairo keeps path coordinates in 24.8 fixed
   point, and a filled or clipped path reaching beyond about 8.4 million
