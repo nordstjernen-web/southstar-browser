@@ -9,6 +9,10 @@ Southstar Browser 1.0.12-dev:
   `parent.children` that toggles a class on each row rebuilt the whole
   collection on every pass: with 5,000 rows it took 7 seconds and 1 GB,
   and now takes under a second.
+* Multi-column layout: a paragraph of plain text in a `column-count` or
+  `columns` container is split across its columns again. Its lines were all
+  drawn in the last column, starting above the container and running over
+  whatever followed, with the first column empty.
 * Command line: `southstar --help` (or `-h`) prints the options and
   `southstar --version` the version, and both exit. Each used to open a
   browser window, as an option the browser does not know does.

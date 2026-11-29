@@ -232,6 +232,10 @@ pub fn append_child<'a>(parent: BoxRef<'a>, child: BoxRef<'a>) {
         parent.set_last_child(Some(merged));
         return;
     }
+    link_child(parent, child);
+}
+
+pub fn link_child<'a>(parent: BoxRef<'a>, child: BoxRef<'a>) {
     child.set_parent(Some(parent));
     match parent
         .last_child()
