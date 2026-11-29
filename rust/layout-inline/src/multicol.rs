@@ -5,7 +5,7 @@
 
 use southstar_layout::{BoxKind, BoxPool, BoxRef, children, inline_kind};
 use southstar_layout_geom::keyword_is;
-use southstar_layout_tree::{append_child, clone_range};
+use southstar_layout_tree::{clone_range, link_child};
 use southstar_paint::text_layout::{self, AttrList, Layout};
 use southstar_style::{PropId, StyleRef};
 
@@ -139,9 +139,8 @@ pub fn layout_single_inline(
     b.set_first_child(None);
     b.set_last_child(None);
     for frag in fragments {
-        frag.set_parent(None);
         frag.set_next_sibling(None);
-        append_child(b, frag);
+        link_child(b, frag);
     }
     src.set_parent(None);
     src.set_next_sibling(None);
