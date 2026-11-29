@@ -62,6 +62,18 @@ impl LiveKind {
         usize::try_from(raw).ok().and_then(|i| ALL.get(i).copied())
     }
 
+    fn follows_tree_only(self) -> bool {
+        matches!(
+            self,
+            LiveKind::Children
+                | LiveKind::ChildNodes
+                | LiveKind::ByTag
+                | LiveKind::DocTag
+                | LiveKind::ByTagNs
+                | LiveKind::DocTagNs
+        )
+    }
+
     fn document_scoped(self) -> bool {
         matches!(
             self,
@@ -436,7 +448,11 @@ fn build(scope: &mut Scope<'_>, back: &Live) -> (Value, u32) {
 }
 
 fn snapshot_with_length(scope: &mut Scope<'_>, back: &Live) -> (Value, u32) {
-    let generation = page::dom_gen(js_of(scope));
+    let generation = if back.kind.follows_tree_only() {
+        page::tree_gen(js_of(scope))
+    } else {
+        page::dom_gen(js_of(scope))
+    };
     if back.kind != LiveKind::Attributes
         && let Some(snap) = back
             .cache

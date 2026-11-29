@@ -3,6 +3,12 @@ Changelog:
 
 Southstar Browser 1.0.12-dev:
 ======
+* DOM: `children`, `childNodes` and `getElementsByTagName` collections are no
+  longer rebuilt after a change to an `id`, `class`, `name` or `form`
+  attribute, which cannot change what they hold. A loop over
+  `parent.children` that toggles a class on each row rebuilt the whole
+  collection on every pass: with 5,000 rows it took 7 seconds and 1 GB,
+  and now takes under a second.
 * Multi-column layout: a paragraph of plain text in a `column-count` or
   `columns` container is split across its columns again. Its lines were all
   drawn in the last column, starting above the container and running over

@@ -35,6 +35,10 @@ pub(crate) fn qcache_invalidate(js: Option<Js>) {
     southstar_js_collections::qcache_invalidate(raw_js(js));
 }
 
+pub(crate) fn qcache_invalidate_attributes(js: Option<Js>) {
+    southstar_js_collections::qcache_invalidate_attributes(raw_js(js));
+}
+
 pub(crate) fn is_shadow_root(node: Element) -> bool {
     southstar_dom::serialize::is_shadow_root_marked(node)
 }

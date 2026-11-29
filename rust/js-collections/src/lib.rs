@@ -14,7 +14,7 @@ mod page;
 pub mod query;
 
 pub use ffi::install_runtime_hooks;
-pub use ffi::qcache_invalidate;
+pub use ffi::{qcache_invalidate, qcache_invalidate_attributes};
 
 use core::ffi::{CStr, c_int};
 pub(crate) use southstar_js_engine::props::arg;
