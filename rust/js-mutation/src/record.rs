@@ -153,7 +153,7 @@ pub(crate) fn attribute_changed(
 ) {
     let name_bytes = name.map(CStr::to_bytes);
     if js.is_some() && name_bytes.is_some_and(invalidates_qcache) {
-        ffi::qcache_invalidate(js);
+        ffi::qcache_invalidate_attributes(js);
     }
     let doc = target.and_then(|t| scope_document(Some(t)).filter(|_| !in_shadow_tree(t)));
     if let (Some(_), Some(doc), Some(target), Some(name)) = (js, doc, target, name_bytes) {

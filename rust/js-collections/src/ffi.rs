@@ -223,6 +223,10 @@ pub fn qcache_invalidate(js: Option<Page>) {
     page::invalidate(Js::of(js));
 }
 
+pub fn qcache_invalidate_attributes(js: Option<Page>) {
+    page::invalidate_attributes(Js::of(js));
+}
+
 fn teardown(js: Option<Page>) {
     page::teardown(Js::of(js));
 }

@@ -38,6 +38,7 @@ pub(crate) struct LiveProtos {
 #[derive(Default)]
 struct Page {
     dom_gen: u64,
+    tree_gen: u64,
     qcache: [Option<Entry>; QCACHE_SLOTS],
     qcache_next: usize,
     nodelist: Option<NodeListHelpers>,
@@ -63,7 +64,23 @@ pub(crate) fn dom_gen(js: Js) -> u64 {
     peek_page(js, |page| page.dom_gen).unwrap_or(0)
 }
 
+pub(crate) fn tree_gen(js: Js) -> u64 {
+    if js.is_null() {
+        return 0;
+    }
+    peek_page(js, |page| page.tree_gen).unwrap_or(0)
+}
+
 pub(crate) fn invalidate(js: Js) {
+    if !js.is_null() {
+        with_page(js, |page| {
+            page.dom_gen += 1;
+            page.tree_gen += 1;
+        });
+    }
+}
+
+pub(crate) fn invalidate_attributes(js: Js) {
     if !js.is_null() {
         with_page(js, |page| page.dom_gen += 1);
     }
