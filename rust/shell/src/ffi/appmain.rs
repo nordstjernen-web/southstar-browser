@@ -634,6 +634,14 @@ pub fn run(args: &[&CStr]) -> c_int {
     if appmain::need_console(args) {
         win32::attach_parent_console();
     }
+    if appmain::help_wanted(args) {
+        write_stdout(appmain::usage(crate::titlerow::VERSION).as_bytes());
+        return 0;
+    }
+    if appmain::version_wanted(args) {
+        write_stdout(format!("Southstar Browser {}\n", crate::titlerow::VERSION).as_bytes());
+        return 0;
+    }
     if !southstar_sandbox::refuse_root() {
         return 77;
     }
