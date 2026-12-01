@@ -471,6 +471,54 @@ fn encoding_label_to_name(label: &[u8]) -> Option<&'static str> {
         .map(|(_, name)| *name)
 }
 
+const UTF16_LABELS: [(&str, &str); 9] = [
+    ("unicodefffe", "UTF-16BE"),
+    ("utf-16be", "UTF-16BE"),
+    ("csunicode", "UTF-16LE"),
+    ("iso-10646-ucs-2", "UTF-16LE"),
+    ("ucs-2", "UTF-16LE"),
+    ("unicode", "UTF-16LE"),
+    ("unicodefeff", "UTF-16LE"),
+    ("utf-16", "UTF-16LE"),
+    ("utf-16le", "UTF-16LE"),
+];
+
+pub fn encoding_for_label_utf16(label: &[u8]) -> Option<&'static str> {
+    let start = label.iter().take_while(|&&c| html_space(c)).count();
+    let mut end = label.len();
+    while end > start && html_space(label[end - 1]) {
+        end -= 1;
+    }
+    let label = &label[start..end];
+    UTF16_LABELS
+        .iter()
+        .find(|(l, _)| l.as_bytes().eq_ignore_ascii_case(label))
+        .map(|(_, name)| *name)
+        .or_else(|| encoding_label_to_name(label))
+}
+
+pub fn content_type_encoding(content_type: &[u8]) -> Option<&'static str> {
+    charset_value_in(until_nul(content_type)).and_then(|label| encoding_for_label_utf16(&label))
+}
+
+pub fn decode_with_encoding(body: &[u8], encoding: &str) -> Vec<u8> {
+    let encoding = encoding.as_bytes();
+    if encoding.eq_ignore_ascii_case(b"replacement") {
+        return if body.is_empty() {
+            Vec::new()
+        } else {
+            "\u{fffd}".as_bytes().to_vec()
+        };
+    }
+    let charset = charset_normalize(encoding);
+    let decodable = charset.starts_with(b"UTF-16")
+        || (!charset.eq_ignore_ascii_case(b"UTF-8") && !charset_is_dangerous(&charset));
+    decodable
+        .then(|| ffi::convert(body, &charset))
+        .flatten()
+        .unwrap_or_else(|| ffi::utf8_make_valid(body))
+}
+
 pub fn declared_charset(body: Option<&[u8]>, content_type: Option<&[u8]>) -> Option<&'static str> {
     let mut from_meta = false;
     let mut label = content_type.and_then(|ct| charset_value_in(until_nul(ct)));

@@ -111,7 +111,30 @@ pub struct CssFetch<'a> {
     pub in_frame: bool,
 }
 
-pub fn fetch_css_bytes(f: &CssFetch, cache: Option<CssCache>) -> Option<ffi::Bytes> {
+pub struct CssBody {
+    pub raw: ffi::Bytes,
+    pub header_encoding: Option<&'static str>,
+}
+
+fn header_encoding_key(url: &CStr) -> CString {
+    let mut key = url.to_bytes().to_vec();
+    key.push(0x1e);
+    CString::new(key).unwrap_or_default()
+}
+
+fn cache_header_encoding(cache: CssCache, url: &CStr, encoding: Option<&str>) {
+    let mut value = encoding.unwrap_or_default().as_bytes().to_vec();
+    value.push(0);
+    cache.insert(&header_encoding_key(url), ffi::Bytes::new(&value));
+}
+
+fn cached_header_encoding(cache: CssCache, url: &CStr) -> Option<&'static str> {
+    let hit = cache.lookup(&header_encoding_key(url))?;
+    let name = CStr::from_bytes_until_nul(hit.data()).ok()?.to_str().ok()?;
+    southstar_html_util::encoding_for_label_utf16(name.as_bytes()).filter(|n| *n == name)
+}
+
+pub fn fetch_css_bytes(f: &CssFetch, cache: Option<CssCache>) -> Option<CssBody> {
     if f.url.is_empty() {
         return None;
     }
@@ -120,7 +143,10 @@ pub fn fetch_css_bytes(f: &CssFetch, cache: Option<CssCache>) -> Option<ffi::Byt
         let data = hit.data();
         let fail_marker = data.is_empty() || (data.len() == 1 && data[0] <= 8);
         if !fail_marker {
-            return Some(hit.clone_ref());
+            return Some(CssBody {
+                raw: hit.clone_ref(),
+                header_encoding: cache.and_then(|c| cached_header_encoding(c, f.url)),
+            });
         }
         attempts = if data.len() == 1 { data[0] } else { 1 };
         if attempts >= 3 {
@@ -151,9 +177,18 @@ pub fn fetch_css_bytes(f: &CssFetch, cache: Option<CssCache>) -> Option<ffi::Byt
         .filter(|r| r.error().is_none() && r.status() < 400 && mime_ok)
         .and_then(|r| r.body())
         .filter(|b| !b.is_empty());
-    let bytes = body.map(ffi::Bytes::new);
+    let bytes = body.map(|body| CssBody {
+        raw: ffi::Bytes::new(body),
+        header_encoding: resp
+            .as_ref()
+            .and_then(|r| r.content_type())
+            .and_then(|ct| southstar_html_util::content_type_encoding(ct.to_bytes())),
+    });
     match (&bytes, cache) {
-        (Some(bytes), Some(cache)) => cache.insert(f.url, bytes.clone_ref()),
+        (Some(bytes), Some(cache)) => {
+            cache.insert(f.url, bytes.raw.clone_ref());
+            cache_header_encoding(cache, f.url, bytes.header_encoding);
+        }
         (None, Some(cache)) => cache.insert(f.url, ffi::Bytes::new(&[attempts.wrapping_add(1)])),
         _ => {}
     }

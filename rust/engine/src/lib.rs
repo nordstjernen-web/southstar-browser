@@ -5,6 +5,7 @@
 
 #![forbid(unsafe_code)]
 
+mod css_text;
 mod document_load;
 mod fetch;
 mod ffi;

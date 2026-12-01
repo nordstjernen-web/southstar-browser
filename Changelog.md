@@ -3,6 +3,23 @@ Changelog:
 
 Southstar Browser 1.0.12-dev:
 ======
+* CSS: external stylesheets pick their character encoding from the byte
+  order mark, the `charset` in the `Content-Type` header, `@charset`, the
+  `charset` attribute of the `<link>` or, for `@import`, the encoding of the
+  sheet that imports it, in that order. A sheet loaded through `<link>` or
+  `@import` was always read as UTF-8: a UTF-8 byte order mark stayed in
+  front of the first selector and broke the first rule, UTF-16 sheets came
+  out as garbage, and `@charset "iso-8859-1";` or a header charset was
+  ignored, so `.tést { color: green }` saved in a Latin-1 sheet never matched
+  `class="tést"`. A UTF-16 label in `@charset` means UTF-8, an unknown label
+  falls through to the next hint, and a U+0000 in a sheet becomes U+FFFD
+  instead of cutting the sheet off. The header charset is kept in the
+  stylesheet cache, so a sheet loaded twice is decoded the same way.
+  A `<link>` stylesheet with an `integrity` attribute is now checked against
+  the bytes as they arrived and dropped on a mismatch; it was not checked
+  at all. A sheet with none of these hints, including one imported from a
+  `<style>` element, is still read as UTF-8 rather than in the encoding of
+  the page that refers to it; that fallback is not done yet.
 * DOM: `children`, `childNodes` and `getElementsByTagName` collections are no
   longer rebuilt after a change to an `id`, `class`, `name` or `form`
   attribute, which cannot change what they hold. A loop over

@@ -1820,6 +1820,7 @@ dependencies = [
  "southstar-paint",
  "southstar-print",
  "southstar-render",
+ "southstar-sandbox",
  "southstar-unicode",
  "southstar-url",
 ]

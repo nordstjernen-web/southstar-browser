@@ -12,8 +12,10 @@ use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
 use southstar_css::OwnedSheet;
 use southstar_dom::{Kind, Node, WeakNode, ancestors, children};
 
+use crate::css_text::decode_sheet;
 use crate::fetch::{self, CssFetch};
 use crate::ffi::{self, CssCache, SheetList};
+use southstar_html_util::encoding_for_label_utf16;
 
 const IMPORT_MAX_DEPTH: u32 = 8;
 const MAX_DEPTH: u32 = 512;
@@ -230,9 +232,29 @@ pub struct Expand<'a> {
     pub in_frame: bool,
 }
 
+fn sheet_bytes(
+    body: &fetch::CssBody,
+    environment: Option<&'static str>,
+) -> (ffi::Bytes, &'static str) {
+    let sheet = decode_sheet(body.raw.data(), body.header_encoding, environment);
+    let bytes = if sheet.text == body.raw.data() {
+        body.raw.clone_ref()
+    } else {
+        ffi::Bytes::new(&sheet.text)
+    };
+    (bytes, sheet.encoding)
+}
+
+fn link_environment_encoding(link: Node) -> Option<&'static str> {
+    link.attr(c"charset")
+        .filter(|charset| !charset.is_empty())
+        .and_then(|charset| encoding_for_label_utf16(charset.to_bytes()))
+}
+
 fn append_expanded(
     out: &mut Vec<OwnedSheet>,
     sh: OwnedSheet,
+    encoding: Option<&'static str>,
     base: Option<&CStr>,
     x: &Expand,
     seen: &mut HashSet<Vec<u8>>,
@@ -263,9 +285,18 @@ fn append_expanded(
                 render_blocking: x.render_blocking,
                 in_frame: x.in_frame,
             };
-            if let Some(bytes) = fetch::fetch_css_bytes(&f, x.cache) {
+            if let Some(body) = fetch::fetch_css_bytes(&f, x.cache) {
+                let (bytes, child_encoding) = sheet_bytes(&body, encoding);
                 let child = ffi::parse_import_cached(&abs, import.layer_name, &bytes);
-                append_expanded(out, child, Some(&abs), x, seen, depth + 1);
+                append_expanded(
+                    out,
+                    child,
+                    Some(child_encoding),
+                    Some(&abs),
+                    x,
+                    seen,
+                    depth + 1,
+                );
             }
         }
     }
@@ -349,7 +380,15 @@ impl<'a> Collect<'a, '_> {
                 render_blocking: false,
                 in_frame: self.frame_depth > 0,
             };
-            append_expanded(&mut self.out.sheets, sh, base, &x, &mut HashSet::new(), 0);
+            append_expanded(
+                &mut self.out.sheets,
+                sh,
+                None,
+                base,
+                &x,
+                &mut HashSet::new(),
+                0,
+            );
         }
         self.run.clear();
     }
@@ -459,7 +498,15 @@ impl<'a> Collect<'a, '_> {
                     render_blocking: node_in_head(n),
                     in_frame: self.frame_depth > 0,
                 };
-                append_expanded(&mut self.out.sheets, sh, base, &x, &mut HashSet::new(), 0);
+                append_expanded(
+                    &mut self.out.sheets,
+                    sh,
+                    None,
+                    base,
+                    &x,
+                    &mut HashSet::new(),
+                    0,
+                );
             }
         } else {
             self.run_append(&css, base);
@@ -492,9 +539,14 @@ impl<'a> Collect<'a, '_> {
             render_blocking: blocking,
             in_frame: self.frame_depth > 0,
         };
-        let Some(bytes) = fetch::fetch_css_bytes(&f, self.cache) else {
+        let Some(body) = fetch::fetch_css_bytes(&f, self.cache) else {
             return;
         };
+        let integrity = n.attr(c"integrity").map_or(&b""[..], CStr::to_bytes);
+        if !southstar_sandbox::sri_check(integrity, Some(body.raw.data())) {
+            return;
+        }
+        let (bytes, encoding) = sheet_bytes(&body, link_environment_encoding(n));
         fetch::remember_linked_css(abs.to_bytes(), bytes.data());
         if bytes_have_viewport_media(&bytes) {
             self.media_seen = true;
@@ -508,7 +560,15 @@ impl<'a> Collect<'a, '_> {
                 render_blocking: blocking,
                 in_frame: self.frame_depth > 0,
             };
-            append_expanded(&mut self.out.sheets, sh, Some(&abs), &x, &mut seen, 0);
+            append_expanded(
+                &mut self.out.sheets,
+                sh,
+                Some(encoding),
+                Some(&abs),
+                &x,
+                &mut seen,
+                0,
+            );
         }
     }
 }
