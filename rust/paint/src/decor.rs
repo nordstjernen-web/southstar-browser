@@ -297,6 +297,48 @@ fn paint_rounded_mixed_border(
     true
 }
 
+fn box_border_sides_equal(b: BoxRef<'_>) -> bool {
+    let bd = b.border();
+    (bd.top - bd.right).abs() < 0.01
+        && (bd.top - bd.bottom).abs() < 0.01
+        && (bd.top - bd.left).abs() < 0.01
+}
+
+fn paint_uniform_square_border(
+    cr: ContextRef,
+    b: BoxRef<'_>,
+    s: Option<StyleRef<'_>>,
+    outer: &[[f64; 2]; 4],
+    inner: &[[f64; 2]; 4],
+) -> bool {
+    let Some((_, color)) = style_uniform_solid_border(s).filter(|_| box_border_sides_equal(b))
+    else {
+        return false;
+    };
+    if color.a <= 0.0 {
+        return true;
+    }
+    color.set_source(cr);
+    cr.save();
+    cr.set_fill_rule(FillRule::EvenOdd);
+    cr.new_path();
+    cr.rectangle(
+        outer[0][0],
+        outer[0][1],
+        outer[2][0] - outer[0][0],
+        outer[2][1] - outer[0][1],
+    );
+    cr.rectangle(
+        inner[0][0],
+        inner[0][1],
+        inner[2][0] - inner[0][0],
+        inner[2][1] - inner[0][1],
+    );
+    cr.fill();
+    cr.restore();
+    true
+}
+
 pub fn style_uniform_solid_border(s: Option<StyleRef<'_>>) -> Option<(f64, Rgba)> {
     let st = s?;
     let mut bw = 0.0;
@@ -1919,6 +1961,9 @@ pub fn paint_block(cr: ContextRef, b: BoxRef<'_>) {
         snap_border_edges(cr, &mut e, bd);
         let outer_corner = [[e.l, e.t], [e.r, e.t], [e.r, e.b], [e.l, e.b]];
         let inner_corner = [[e.il, e.it], [e.ir, e.it], [e.ir, e.ib], [e.il, e.ib]];
+        if !drew_uniform {
+            drew_uniform = paint_uniform_square_border(cr, b, s, &outer_corner, &inner_corner);
+        }
         for i in 0..4 {
             if drew_uniform {
                 break;

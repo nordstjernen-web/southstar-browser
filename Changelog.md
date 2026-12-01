@@ -3,6 +3,23 @@ Changelog:
 
 Southstar Browser 1.0.12-dev:
 ======
+* Layout: an `<iframe>` whose width and height are `auto` is 300x150 again
+  wherever its size is read, not only when the user-agent style sheet's
+  `width: 300px; height: 150px` survives. The default now lives in layout:
+  an author `width: auto` or `height: auto`, or a percentage height that does
+  not resolve, used to collapse the frame to its 20x12 fallback content or
+  12px, and `box-sizing: border-box` shrank the default. The frame no longer
+  fills a grid cell with default alignment (`justify-self: stretch` or
+  `justify-items: stretch` still does), and an absolute frame with both
+  `left` and `right` stays 300px wide unless `justify-self: stretch`. An
+  iframe with `aspect-ratio` and no width fills the available width, and an
+  absolute one fills its containing block. The content-independent size also
+  feeds min-/max-content measurement. A uniform solid square border is
+  painted as one ring, which removes the partly transparent pixels along the
+  corner diagonals at fractional positions. Not done: a height-derived width
+  for an iframe with `aspect-ratio` and a definite `height` (it fills the
+  width instead), and the size under `box-sizing: border-box` is the content
+  box plus padding and border.
 * DOM: `children`, `childNodes` and `getElementsByTagName` collections are no
   longer rebuilt after a change to an `id`, `class`, `name` or `form`
   attribute, which cannot change what they hold. A loop over

@@ -8,9 +8,9 @@ use core::sync::atomic::{AtomicI32, Ordering};
 use southstar_layout::BoxRef;
 use southstar_layout_float::{box_establishes_bfc, style_is_grid_container};
 use southstar_layout_geom::{
-    edges_into_box, flex_direction_of, flex_row_item_basis, height_keyword_stretches,
-    is_atomic_inline_container, keyword_or, length_resolve, style_is_absolute_or_fixed,
-    style_is_flex_container,
+    box_iframe_ratio_fills_width, box_takes_iframe_default_width, edges_into_box,
+    flex_direction_of, flex_row_item_basis, height_keyword_stretches, is_atomic_inline_container,
+    keyword_or, length_resolve, style_is_absolute_or_fixed, style_is_flex_container,
 };
 use southstar_style::{
     CALC_SIZE_ANY, CALC_SIZE_AUTO, CALC_SIZE_FIT_CONTENT, CALC_SIZE_MAX_CONTENT,
@@ -164,6 +164,12 @@ fn used_width(b: BoxRef<'_>, pcw: f64, inherited: Option<StyleRef<'_>>) -> UsedW
         cw = non_negative(cw);
         explicit_width = true;
         intrinsic_width = true;
+    } else if !flex_col_item_stretch && box_takes_iframe_default_width(b) {
+        cw = 300.0;
+        explicit_width = true;
+        intrinsic_width = true;
+    } else if box_iframe_ratio_fills_width(b) {
+        cw = non_negative(pcw - horiz_total);
     } else if !flex_col_item_stretch && is_atomic_inline_container(display_of(style)) {
         let avail = non_negative(pcw - horiz_total);
         if height_keyword_stretches(wv) {

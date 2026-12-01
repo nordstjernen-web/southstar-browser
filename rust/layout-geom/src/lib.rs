@@ -18,7 +18,7 @@ use core::ffi::CStr;
 use southstar_glib::{max as c_max, min as c_min};
 use std::collections::HashMap;
 
-use southstar_layout::{BoxRef, Edges};
+use southstar_layout::{BoxKind, BoxRef, Edges};
 use southstar_style::{Display, Kind, PropId, StyleRef, ValueRef, box_style, display_of};
 
 const UNIT_PX: u32 = 0;
@@ -50,6 +50,58 @@ pub const INTERNAL_TABLE_CAPTION: u8 = 8;
 
 pub fn keyword_is(v: Option<ValueRef<'_>>, kw: &CStr) -> bool {
     v.is_some_and(|v| v.is_keyword(kw))
+}
+
+pub fn box_is_iframe(b: BoxRef<'_>) -> bool {
+    b.kind() == BoxKind::Block
+        && b.dom()
+            .is_some_and(|d| d.is_element() && d.element_name() == Some(b"iframe"))
+}
+
+pub fn box_has_aspect_ratio(b: BoxRef<'_>) -> bool {
+    box_style(b).is_some_and(|s| aspect_ratio_number(s.get(PropId::AspectRatio)).0 > 0.0)
+}
+
+pub fn box_iframe_default_size(b: BoxRef<'_>, block_axis: bool) -> Option<f64> {
+    (box_is_iframe(b) && !box_has_aspect_ratio(b)).then_some(if block_axis { 150.0 } else { 300.0 })
+}
+
+pub fn box_justify_stretch_requested(b: BoxRef<'_>) -> bool {
+    let Some(style) = box_style(b) else {
+        return false;
+    };
+    if style_is_absolute_or_fixed(Some(style)) {
+        let explicit = style
+            .keyword_of(PropId::JustifySelf)
+            .map(|k| k.to_bytes())
+            .map(|k| {
+                k.strip_prefix(b"safe ")
+                    .or_else(|| k.strip_prefix(b"unsafe "))
+                    .unwrap_or(k)
+            });
+        return is_length_or_calc(style.get(PropId::Left))
+            && is_length_or_calc(style.get(PropId::Right))
+            && explicit == Some(b"stretch");
+    }
+    let Some(parent) = b
+        .parent()
+        .filter(|p| style_is_grid_container(box_style(*p)))
+    else {
+        return false;
+    };
+    let own = style
+        .keyword_of(PropId::JustifySelf)
+        .filter(|k| *k != c"auto");
+    own.unwrap_or_else(|| keyword_or(box_style(parent), PropId::JustifyItems, c"normal"))
+        == c"stretch"
+}
+
+pub fn box_iframe_ratio_fills_width(b: BoxRef<'_>) -> bool {
+    box_is_iframe(b) && box_has_aspect_ratio(b)
+}
+
+pub fn box_takes_iframe_default_width(b: BoxRef<'_>) -> bool {
+    box_iframe_default_size(b, false).is_some() && !box_justify_stretch_requested(b)
 }
 
 pub fn is_length_or_calc(v: Option<ValueRef<'_>>) -> bool {

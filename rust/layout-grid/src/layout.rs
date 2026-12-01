@@ -9,8 +9,8 @@ use core::ffi::CStr;
 use southstar_css::{GridTracks, TRACK_AUTO, TRACK_FR, TRACK_PERCENT, TRACK_PX};
 use southstar_layout::{BoxKind, BoxRef, children};
 use southstar_layout_geom::{
-    clamp_height_minmax_px, edges_from_style, edges_into_box, keyword_is, keyword_or,
-    length_resolve, outer_height, resolve_used_height, self_start_is_far_side,
+    box_iframe_default_size, clamp_height_minmax_px, edges_from_style, edges_into_box, keyword_is,
+    keyword_or, length_resolve, outer_height, resolve_used_height, self_start_is_far_side,
     specified_height_to_content, value_is_percent,
 };
 use southstar_style::{PropId, StyleRef, ValueRef, display_of};
@@ -1253,7 +1253,11 @@ pub fn layout_grid(
             let shrinks_to_row = span == 1
                 && free_h < -0.5
                 && (row_definite || min_block_contribution(c, item_outer, basis) < item_outer);
-            if !i_has_h && c.kind() == BoxKind::Block && (free_h > 0.5 || shrinks_to_row) {
+            if !i_has_h
+                && c.kind() == BoxKind::Block
+                && box_iframe_default_size(c, true).is_none()
+                && (free_h > 0.5 || shrinks_to_row)
+            {
                 let mut h = c.content_height() + free_h;
                 c.set_content_height(h);
                 let max_h = stretched_item_max_height(c);

@@ -8,8 +8,9 @@ use core::ffi::CStr;
 use southstar_dom::{Kind as NodeKind, Node};
 use southstar_layout::{BoxKind, BoxRef};
 use southstar_layout_geom::{
-    edges_from_style, height_keyword_stretches, is_length_or_calc, length_resolve, outer_size,
-    resolve_height_with_basis, style_creates_fixed_cb, value_is_percent,
+    box_iframe_ratio_fills_width, box_is_iframe, edges_from_style, height_keyword_stretches,
+    is_length_or_calc, length_resolve, outer_size, resolve_height_with_basis,
+    style_creates_fixed_cb, value_is_percent,
 };
 use southstar_style::{Kind, PropId, StyleRef, StyleTable, ValueRef};
 
@@ -40,7 +41,8 @@ fn self_alignment(abox: BoxRef<'_>, p: PropId) -> &CStr {
         }
     }
     if k == c"normal" {
-        let replaced = matches!(abox.kind(), BoxKind::Image | BoxKind::Video | BoxKind::Svg);
+        let replaced = matches!(abox.kind(), BoxKind::Image | BoxKind::Video | BoxKind::Svg)
+            || box_is_iframe(abox);
         k = if replaced { c"start" } else { c"stretch" };
     }
     k
@@ -553,8 +555,10 @@ fn size_and_place(f: &Frame<'_>, plan: Option<&anchor::Plan>) {
     let planned_w = plan.and_then(|p| p.width);
     let planned_h = plan.and_then(|p| p.height);
     let has_explicit_width = planned_w.is_some() || is_length_or_calc(awv);
-    let stretch_w =
-        !has_explicit_width && ((l_set && r_set && js_stretch) || height_keyword_stretches(awv));
+    let stretch_w = !has_explicit_width
+        && ((l_set && r_set && js_stretch)
+            || height_keyword_stretches(awv)
+            || box_iframe_ratio_fills_width(abox));
     let mut layout_w = avail;
     let mut inset_w = avail;
     if l_set && r_set {

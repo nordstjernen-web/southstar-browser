@@ -11,8 +11,8 @@ use southstar_glib::{max as c_max, min as c_min};
 use southstar_layout::{BoxKind, BoxRef, children};
 use southstar_layout_float::{float_side_of, overflow_establishes_bfc, style_is_grid_container};
 use southstar_layout_geom::{
-    edges_from_style, flex_direction_of, is_length_or_calc, keyword_is, length_resolve,
-    style_is_flex_container, value_is_percent,
+    box_iframe_default_size, edges_from_style, flex_direction_of, is_length_or_calc, keyword_is,
+    length_resolve, style_is_flex_container, value_is_percent,
 };
 use southstar_style::{Kind, PropId, StyleRef, ValueRef};
 
@@ -214,6 +214,9 @@ fn width_contribution_keyword_limits(
 pub fn measure_max_content_width(b: BoxRef<'_>, parent_style: Option<StyleRef<'_>>) -> f64 {
     if matches!(b.kind(), BoxKind::Inline | BoxKind::Text) || is_replaced(b) {
         return measure_natural_width(b, parent_style);
+    }
+    if let Some(w) = box_iframe_default_size(b, false) {
+        return w;
     }
     let style = style_of(b);
     if style_contains_inline_size(style) {
@@ -459,6 +462,9 @@ fn template_columns_min_width(style: StyleRef<'_>) -> Option<f64> {
 fn measure_min_content_width(b: BoxRef<'_>, parent_style: Option<StyleRef<'_>>) -> f64 {
     if matches!(b.kind(), BoxKind::Inline | BoxKind::Text) || is_replaced(b) {
         return min_width_of(Some(b), parent_style);
+    }
+    if let Some(w) = box_iframe_default_size(b, false) {
+        return w;
     }
     let style = style_of(b);
     if style_contains_inline_size(style) {

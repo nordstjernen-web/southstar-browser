@@ -6,8 +6,9 @@
 use southstar_layout::{BoxRef, children};
 use southstar_layout_float::{kw_scrolls, overflow_axis_keyword};
 use southstar_layout_geom::{
-    aspect_ratio_number, containing_block_definite_height, height_keyword_stretches,
-    is_length_or_calc, keyword_is, resolve_used_height, style_is_absolute_or_fixed,
+    aspect_ratio_number, box_iframe_default_size, containing_block_definite_height,
+    height_keyword_stretches, is_length_or_calc, keyword_is, resolve_used_height,
+    style_is_absolute_or_fixed,
 };
 use southstar_style::{
     CALC_SIZE_ANY, CALC_SIZE_AUTO, CALC_SIZE_PERCENT, CALC_SIZE_STRETCH, PropId, StyleRef, ValueRef,
@@ -73,8 +74,11 @@ pub fn finish_height(b: BoxRef<'_>, input: &HeightInput) {
         style.is_some() && kw_scrolls(overflow_axis_keyword(style_of(b), PropId::OverflowY));
     let overflow_scrolls_x =
         style.is_some() && kw_scrolls(overflow_axis_keyword(style_of(b), PropId::OverflowX));
-    let measured = input.cursor_y - input.inner_y + input.legend_extra;
+    let mut measured = input.cursor_y - input.inner_y + input.legend_extra;
     b.set_measured_content_height(measured);
+    if let Some(h) = box_iframe_default_size(b, true) {
+        measured = h;
+    }
     let calc_size_h = |v: Option<ValueRef<'_>>| {
         let mut cs = v.and_then(|v| v.calc_size())?;
         let cb_h = containing_block_definite_height(b);
