@@ -194,15 +194,17 @@ fn tag_matches(node: Element, tag: &[u8], lower: &[u8]) -> bool {
     let Some(name) = node.name().map(CStr::to_bytes) else {
         return false;
     };
-    if node.flags() & FOREIGN != 0 {
-        return tag == name;
-    }
+    let want = if node.flags() & FOREIGN != 0 {
+        tag
+    } else {
+        lower
+    };
     match node.attr(c"data-nd-ns-prefix").map(CStr::to_bytes) {
-        Some(prefix) => lower
+        Some(prefix) => want
             .strip_prefix(prefix)
             .and_then(|rest| rest.strip_prefix(b":"))
             .is_some_and(|local| local == name),
-        None => lower == name,
+        None => want == name,
     }
 }
 
@@ -326,6 +328,7 @@ fn links(node: Element, depth: i32, visit: &mut dyn FnMut(Element)) {
     }
     for child in element_children(node) {
         if (child.is_tag(southstar_dom::Tag::A) || child.is_tag(southstar_dom::Tag::Area))
+            && child.flags() & FOREIGN == 0
             && child.attr(c"href").is_some()
         {
             visit(child);

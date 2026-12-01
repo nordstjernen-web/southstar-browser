@@ -5,7 +5,7 @@
 
 use std::collections::VecDeque;
 
-use southstar_dom::{Kind, MAX_DEPTH};
+use southstar_dom::{FLAG_FOREIGN_NS, FLAG_SVG_NS, Kind, MAX_DEPTH};
 use southstar_js_engine::{Scope, Value};
 
 use crate::ffi::{self, Js};
@@ -277,6 +277,10 @@ pub fn get_scripts(scope: &mut Scope<'_>, this: &Value, _: &[Value]) -> JsResult
             })
         })
     };
+    let scripts = scripts
+        .into_iter()
+        .filter(|script| script.flags() & (FLAG_SVG_NS | FLAG_FOREIGN_NS) == 0)
+        .collect();
     node_array(scope, scripts)
 }
 

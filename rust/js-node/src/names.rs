@@ -129,6 +129,13 @@ pub fn node_name(node: Option<Element>) -> Text<'static> {
     let Some(name) = bytes(node.name()) else {
         return Text::Plain(b"");
     };
+    if node.is_element()
+        && node
+            .attr(NS_PREFIX_ATTR)
+            .is_some_and(|p| !p.to_bytes().is_empty())
+    {
+        return tag_name(Some(node), || false);
+    }
     if node.flags() & FLAG_KEEP_CASE != 0 {
         return Text::Plain(name);
     }

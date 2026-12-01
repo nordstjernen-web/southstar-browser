@@ -164,10 +164,18 @@ fn serialize_leaf(node: Node, out: &mut Vec<u8>) -> bool {
     true
 }
 
+fn push_qualified_name(node: Node, out: &mut Vec<u8>) {
+    if let Some(prefix) = node.attr(c"data-nd-ns-prefix").filter(|p| !p.is_empty()) {
+        out.extend_from_slice(prefix.to_bytes());
+        out.push(b':');
+    }
+    out.extend_from_slice(bytes(node.name()));
+}
+
 fn serialize_start_tag(node: Node, out: &mut Vec<u8>) -> bool {
     let name = bytes(node.name());
     out.push(b'<');
-    out.extend_from_slice(name);
+    push_qualified_name(node, out);
     for attr in node.attrs() {
         if is_internal_attr(attr.name()) {
             continue;
@@ -249,7 +257,7 @@ fn serialize_node(
     serialize_children(node, shadow, raw_text, out, depth, opts);
     if tag {
         out.extend_from_slice(b"</");
-        out.extend_from_slice(bytes(node.name()));
+        push_qualified_name(node, out);
         out.push(b'>');
     }
 }

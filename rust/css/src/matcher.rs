@@ -232,6 +232,10 @@ pub(crate) fn attr_value_matches(op: u32, v: &[u8], want: &[u8], ci: bool) -> bo
     }
 }
 
+fn is_namespace_bookkeeping(name: &[u8]) -> bool {
+    name.eq_ignore_ascii_case(b"data-nd-ns-prefix") || name.eq_ignore_ascii_case(b"data-nd-ns-uri")
+}
+
 fn attrs_match(sel: CompoundRef<'_>, el: Node<'_>) -> bool {
     let preds = sel.attrs();
     if preds.is_empty() {
@@ -246,6 +250,7 @@ fn attrs_match(sel: CompoundRef<'_>, el: Node<'_>) -> bool {
         }
         let v = a
             .name()
+            .filter(|name| !is_namespace_bookkeeping(name.to_bytes()))
             .and_then(|name| attrs::get(el, name))
             .map(|v| v.to_bytes());
         if a.op() == ATTR_PRESENT {

@@ -3,6 +3,24 @@ Changelog:
 
 Southstar Browser 1.0.12-dev:
 ======
+* XML: an SVG or MathML element written with a namespace prefix, such as
+  `<s:svg xmlns:s="http://www.w3.org/2000/svg"><s:rect/>` in a document
+  parsed as XML (a frame loading `application/xhtml+xml` or `image/svg+xml`,
+  and `DOMParser`),
+  is now the SVG or MathML element: it lays out and paints, `rect` and `mi`
+  type selectors and `querySelector` match it, and `localName`, `prefix`,
+  `tagName` and `namespaceURI` agree. The parser kept `s:rect` as the
+  element name, so such elements drew as empty inlines. `nodeName`,
+  `tagName`, `outerHTML` and `XMLSerializer` still write `s:rect`, and the
+  prefix is not an attribute for `attributes`, `getAttributeNames()` or
+  attribute selectors, which no longer match `data-nd-ns-prefix` or
+  `data-nd-ns-uri`. `document.links` and `document.scripts` no longer
+  count SVG `<a>` and `<script>` elements. An XHTML-prefixed element
+  (`<h:div>`) keeps its prefix in `outerHTML`. Known gaps: a top-level
+  `.xhtml` page is still parsed as HTML, so a prefixed SVG there is not
+  fixed; `createElementNS(svgNamespace, "s:rect")` still stores `s:rect`
+  as the name and does not render; `s|rect` selectors with a named
+  `@namespace` do not match SVG or MathML elements.
 * DOM: `children`, `childNodes` and `getElementsByTagName` collections are no
   longer rebuilt after a change to an `id`, `class`, `name` or `form`
   attribute, which cannot change what they hold. A loop over

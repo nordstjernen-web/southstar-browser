@@ -48,6 +48,10 @@ pub trait Dom {
     fn free(&mut self, node: Self::Node);
 }
 
+fn uses_local_name(uri: Option<&[u8]>) -> bool {
+    matches!(uri, Some(NS_XHTML | NS_SVG | NS_MATHML))
+}
+
 fn is_space(c: u8) -> bool {
     matches!(c, b' ' | b'\t' | b'\n' | b'\r')
 }
@@ -383,11 +387,11 @@ impl<D: Dom> Parser<'_, D> {
     fn apply_namespace(&mut self, element: D::Node, qualified: &[u8], uri: Option<&[u8]>) {
         let colon = qualified.iter().position(|&c| c == b':');
         self.dom.add_flags(element, KEEP_CASE);
+        if let Some(colon) = colon.filter(|_| uses_local_name(uri)) {
+            self.dom
+                .set_attr(element, b"data-nd-ns-prefix", &qualified[..colon]);
+        }
         if uri == Some(NS_XHTML) {
-            if let Some(colon) = colon {
-                self.dom
-                    .set_attr(element, b"data-nd-ns-prefix", &qualified[..colon]);
-            }
             return;
         }
         if uri == Some(NS_SVG) {
@@ -418,7 +422,7 @@ impl<D: Dom> Parser<'_, D> {
         let colon = qualified.iter().position(|&c| c == b':');
         let uri = self.lookup(colon.map(|colon| &qualified[..colon]));
         let stored = match colon {
-            Some(colon) if uri.as_deref() == Some(NS_XHTML) => &qualified[colon + 1..],
+            Some(colon) if uses_local_name(uri.as_deref()) => &qualified[colon + 1..],
             _ => &qualified[..],
         };
         let element = self.dom.element(Some(stored));
