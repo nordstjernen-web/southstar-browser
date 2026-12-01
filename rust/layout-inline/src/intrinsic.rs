@@ -31,6 +31,7 @@ fn affects_measure(kind: u32) -> bool {
             | k::FONT_FAMILY
             | k::SUPERSCRIPT
             | k::SUBSCRIPT
+            | k::RISE
             | k::SMALL_CAPS
             | k::NO_WRAP
     )

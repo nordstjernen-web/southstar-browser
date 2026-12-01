@@ -3,6 +3,17 @@ Changelog:
 
 Southstar Browser 1.0.12-dev:
 ======
+* Layout: `::before` and `::after` of an inline element are now an inline
+  box of their own. Their `background`, `border` (the border widths also
+  widen the host), `line-height` and `vertical-align` (`super`, `sub`, a
+  length, an `em` length or a percentage of the line height) were ignored;
+  the pseudo's `font-stretch` and font feature settings now apply, and a
+  `text-decoration` on the host with `currentcolor` is drawn in the host's
+  colour under the pseudo's text instead of the pseudo's colour. Colour and
+  font properties of the pseudo that equal the host's are no longer
+  repeated on the generated text. Not covered: `vertical-align:
+  text-top`/`text-bottom`/`calc()` on a pseudo, `vertical-align` on any
+  other inline element, and a `text-decoration` set on the pseudo itself.
 * DOM: `children`, `childNodes` and `getElementsByTagName` collections are no
   longer rebuilt after a change to an `id`, `class`, `name` or `form`
   attribute, which cannot change what they hold. A loop over

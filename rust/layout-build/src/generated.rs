@@ -10,12 +10,13 @@ use std::ffi::CString;
 use southstar_dom::Node;
 use southstar_layout::{BoxKind, BoxPool, BoxRef, InlineAtomic, InlineAttr, inline_kind};
 use southstar_layout_content::controls::{
-    FontKeyword, font_kerning, font_keyword, keyword_is, length_or,
+    FontKeyword, emit_attr, emit_color, emit_font_features, emit_font_size, emit_font_stretch,
+    emit_font_variations, emit_font_weight, font_kerning, font_keyword, keyword_is, length_or,
 };
 use southstar_layout_content::pseudo;
 use southstar_layout_geom::{OUTER_INLINE, is_atomic_inline, style_is_absolute_or_fixed};
 use southstar_layout_tree::append_child;
-use southstar_style::{PropId, StyleRef, ValueRef, display_of};
+use southstar_style::{PropId, StyleRef, ValueRef, display_of, values_equal};
 
 use crate::collect::OBJECT_REPLACEMENT;
 use crate::ffi;
@@ -185,66 +186,111 @@ pub fn build_pseudo_inline_for(
     b.set_style(ps.as_ptr());
     let tlen = txt.iter().position(|&c| c == 0).unwrap_or(txt.len());
     let mut attrs = b.take_attrs().unwrap_or_default();
-    let invisible = ps
-        .keyword_of(PropId::Visibility)
-        .is_some_and(|v| matches!(v.to_bytes(), b"hidden" | b"collapse"));
-    let color = ps.text_fill_color().and_then(ValueRef::color);
-    if invisible || color.is_some() {
-        let c = color.unwrap_or([0, 0, 0, 0]);
-        let mut a = InlineAttr::new(inline_kind::COLOR, 0, tlen);
-        [a.r, a.g, a.b] = [c[0], c[1], c[2]];
-        a.a = if invisible { 0 } else { c[3] };
-        attrs.push(a);
-    }
+    emit_pseudo_text_attrs(&mut attrs, ps, None, 0, tlen);
     if let Some(c) = ps.get(PropId::BackgroundColor).and_then(ValueRef::color) {
         let mut a = InlineAttr::new(inline_kind::BG_COLOR, 0, tlen);
         [a.r, a.g, a.b, a.a] = c;
         attrs.push(a);
     }
-    if let Some((v, 0)) = ps.get(PropId::FontSize).and_then(ValueRef::length) {
-        let mut a = InlineAttr::new(inline_kind::FONT_SIZE, 0, tlen);
-        a.font_size_px = v;
-        attrs.push(a);
-    }
-    let weight = ps
-        .get(PropId::FontWeight)
-        .map_or(-1, |v| v.font_weight_or(-1));
-    if weight > 0 {
-        let mut a = InlineAttr::new(inline_kind::FONT_WEIGHT, 0, tlen);
-        a.font_weight = weight;
-        attrs.push(a);
-    }
-    if let Some(st) = ps.get(PropId::FontStretch) {
-        let mut a = InlineAttr::new(inline_kind::FONT_STRETCH, 0, tlen);
-        a.font_stretch = ffi::font_stretch_rank(Some(st));
-        attrs.push(a);
-    }
-    let kerning = font_kerning(Some(ps));
-    let ligatures = font_keyword(Some(ps), FontKeyword::Ligatures);
-    let feature_text = southstar_paint::feature_settings_with_variants(ps);
-    let features = feature_text.as_deref();
-    if kerning >= 0 || ligatures.is_some() || features.is_some() {
-        let mut a = InlineAttr::new(inline_kind::FONT_FEATURES, 0, tlen)
-            .with_font_settings(ligatures, features, None);
-        a.font_kerning = kerning;
-        attrs.push(a);
-    }
-    if let Some(v) = font_keyword(Some(ps), FontKeyword::Variations) {
-        attrs.push(
-            InlineAttr::new(inline_kind::FONT_VARIATIONS, 0, tlen).with_font_settings(
-                None,
-                None,
-                Some(v),
-            ),
-        );
-    }
-    let fst = ps.get(PropId::FontStyle);
-    if fst.is_some_and(ValueRef::font_slanted) {
-        attrs.push(InlineAttr::new(inline_kind::ITALIC, 0, tlen));
-    }
     b.put_attrs(Some(&attrs));
     add_edge_spacers(b, ps);
     Some(b)
+}
+
+fn pseudo_color_inherited(color: Option<[u8; 4]>, host: Option<StyleRef<'_>>) -> bool {
+    color.is_some()
+        && color
+            == host
+                .and_then(StyleRef::text_fill_color)
+                .and_then(ValueRef::color)
+}
+
+fn emit_pseudo_color(
+    attrs: &mut Vec<InlineAttr>,
+    ps: StyleRef<'_>,
+    host: Option<StyleRef<'_>>,
+    start: usize,
+    end: usize,
+) {
+    let invisible = ps
+        .keyword_of(PropId::Visibility)
+        .is_some_and(|v| matches!(v.to_bytes(), b"hidden" | b"collapse"));
+    let color = ps.text_fill_color().and_then(ValueRef::color);
+    if !invisible && (color.is_none() || pseudo_color_inherited(color, host)) {
+        return;
+    }
+    let mut c = color.unwrap_or([0, 0, 0, 0]);
+    if invisible {
+        c[3] = 0;
+    }
+    emit_color(attrs, start, end, c);
+}
+
+fn pseudo_font_matches_host(ps: StyleRef<'_>, host: Option<StyleRef<'_>>) -> bool {
+    let Some(host) = host else {
+        return false;
+    };
+    let same = |p| values_equal(ps.get(p), host.get(p));
+    same(PropId::FontSize)
+        && same(PropId::FontWeight)
+        && same(PropId::FontStretch)
+        && same(PropId::FontStyle)
+        && font_kerning(Some(ps)) == font_kerning(Some(host))
+        && font_keyword(Some(ps), FontKeyword::Ligatures)
+            == font_keyword(Some(host), FontKeyword::Ligatures)
+        && southstar_paint::feature_settings_with_variants(ps)
+            == southstar_paint::feature_settings_with_variants(host)
+        && font_keyword(Some(ps), FontKeyword::Variations)
+            == font_keyword(Some(host), FontKeyword::Variations)
+}
+
+pub(crate) fn emit_pseudo_text_attrs(
+    attrs: &mut Vec<InlineAttr>,
+    ps: StyleRef<'_>,
+    host: Option<StyleRef<'_>>,
+    start: usize,
+    end: usize,
+) {
+    if end <= start {
+        return;
+    }
+    emit_pseudo_color(attrs, ps, host, start, end);
+    if pseudo_font_matches_host(ps, host) {
+        return;
+    }
+    if let Some((px, 0)) = ps.get(PropId::FontSize).and_then(ValueRef::length)
+        && px > 0.0
+    {
+        emit_font_size(attrs, start, end, px);
+    }
+    emit_font_weight(
+        attrs,
+        start,
+        end,
+        ps.get(PropId::FontWeight)
+            .map_or(-1, |v| v.font_weight_or(-1)),
+    );
+    if let Some(st) = ps.get(PropId::FontStretch) {
+        emit_font_stretch(attrs, start, end, ffi::font_stretch_rank(Some(st)));
+    }
+    let feature_text = southstar_paint::feature_settings_with_variants(ps);
+    emit_font_features(
+        attrs,
+        start,
+        end,
+        font_kerning(Some(ps)),
+        font_keyword(Some(ps), FontKeyword::Ligatures),
+        feature_text.as_deref(),
+    );
+    if let Some(v) = font_keyword(Some(ps), FontKeyword::Variations) {
+        emit_font_variations(attrs, start, end, v);
+    }
+    if ps
+        .get(PropId::FontStyle)
+        .is_some_and(ValueRef::font_slanted)
+    {
+        emit_attr(attrs, inline_kind::ITALIC, start, end);
+    }
 }
 
 pub fn pseudo_item_block(run: BoxRef<'static>, ps: Option<StyleRef<'_>>) -> BoxRef<'static> {

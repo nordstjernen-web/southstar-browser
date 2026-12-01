@@ -276,6 +276,8 @@ pub mod inline_kind {
     pub const SPELLCHECK: c_uint = 30;
     pub const NO_WRAP: c_uint = 31;
     pub const FIELD_VALUE: c_uint = 32;
+    pub const RISE: c_uint = 33;
+    pub const GENERATED: c_uint = 34;
 }
 
 #[derive(Clone)]

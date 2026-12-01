@@ -311,6 +311,29 @@ fn decoration_color_of<'a>(r: &'a InlineAttr, s: Option<StyleRef<'a>>) -> Option
     decoration_value(Some(r), s, P::TextDecorationColor).and_then(ValueRef::color)
 }
 
+fn decoration_color_over_generated(attrs: &AttrList, b: BoxRef<'_>, r: &InlineAttr) {
+    let Some(c) = attr_style(r)
+        .and_then(|s| s.get(P::Color))
+        .and_then(ValueRef::color)
+    else {
+        return;
+    };
+    let (red, green, blue) = (c16(c[0]), c16(c[1]), c16(c[2]));
+    let end = r.start + r.len;
+    for g in b.attrs().iter().filter(|g| g.kind == k::GENERATED) {
+        let (lo, hi) = (g.start.max(r.start), (g.start + g.len).min(end));
+        if lo >= hi {
+            continue;
+        }
+        let attr = match r.kind {
+            k::UNDERLINE => Attribute::underline_color(red, green, blue),
+            k::OVERLINE => Attribute::overline_color(red, green, blue),
+            _ => Attribute::strikethrough_color(red, green, blue),
+        };
+        attrs.insert_range(Some(attr), lo, hi - lo);
+    }
+}
+
 fn decoration_style_of<'a>(r: &'a InlineAttr, s: Option<StyleRef<'a>>) -> Option<&'a [u8]> {
     decoration_value(Some(r), s, P::TextDecorationStyle)
         .filter(|v| v.kind() == Kind::Keyword)
@@ -681,6 +704,8 @@ fn paint_inline_make_layout(
                                 r.start,
                                 r.len,
                             );
+                        } else {
+                            decoration_color_over_generated(&attrs, b, r);
                         }
                     }
                     k::OVERLINE => {
@@ -691,6 +716,8 @@ fn paint_inline_make_layout(
                                 r.start,
                                 r.len,
                             );
+                        } else {
+                            decoration_color_over_generated(&attrs, b, r);
                         }
                     }
                     _ => {
@@ -705,6 +732,8 @@ fn paint_inline_make_layout(
                                 r.start,
                                 r.len,
                             );
+                        } else {
+                            decoration_color_over_generated(&attrs, b, r);
                         }
                     }
                 }
@@ -748,6 +777,7 @@ fn paint_inline_make_layout(
                 attrs.insert_range(Some(Attribute::rise(-3000)), r.start, r.len);
                 a = Some(Attribute::scale(0.75));
             }
+            k::RISE => a = Some(Attribute::rise((r.box_h * S) as i32)),
             k::SMALL_CAPS => a = Some(Attribute::variant(text_layout::VARIANT_SMALL_CAPS)),
             k::NO_WRAP => a = Some(Attribute::allow_breaks(false)),
             k::SELECTION => {
@@ -826,6 +856,7 @@ pub fn build_inline_layout(b: BoxRef<'_>) -> Option<Layout> {
             k::FONT_SIZE => Some(Attribute::size_absolute(pango_font_size(r.font_size_px))),
             k::FONT_FAMILY => family_attr(r.family()),
             k::SUPERSCRIPT | k::SUBSCRIPT => Some(Attribute::scale(0.75)),
+            k::RISE => Some(Attribute::rise((r.box_h * S) as i32)),
             k::SMALL_CAPS => Some(Attribute::variant(text_layout::VARIANT_SMALL_CAPS)),
             k::NO_WRAP => Some(Attribute::allow_breaks(false)),
             k::SPACER => Some(Attribute::shape((r.box_w * S) as i32)),

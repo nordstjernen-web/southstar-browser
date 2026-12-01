@@ -334,7 +334,12 @@ impl<'a> Collector<'a> {
         }
     }
 
-    fn pseudo_inline(&mut self, ps: StyleRef<'_>, host: Node<'_>) {
+    fn pseudo_inline(
+        &mut self,
+        ps: StyleRef<'_>,
+        host: Node<'_>,
+        host_style: Option<StyleRef<'_>>,
+    ) {
         if !pseudo::generates_box(Some(ps)) || style_is_none(ps) {
             return;
         }
@@ -350,7 +355,7 @@ impl<'a> Collector<'a> {
                     self.push_atomic(ph);
                 }
             } else {
-                self.pseudo_text(ps, content, host);
+                self.pseudo_text(ps, content, host, host_style);
             }
             return;
         }
@@ -371,15 +376,57 @@ impl<'a> Collector<'a> {
             self.push_atomic(b);
             return;
         }
-        let side = |p| length_or(ps.get(p), 0.0);
-        append_inline_spacer(&mut self.out, &mut self.attrs, side(PropId::MarginLeft));
-        append_inline_spacer(&mut self.out, &mut self.attrs, side(PropId::PaddingLeft));
-        match &image {
+        let margin = |p| length_or(ps.get(p), 0.0);
+        append_inline_spacer(&mut self.out, &mut self.attrs, margin(PropId::MarginLeft));
+        self.pseudo_box(ps, content, host, host_style, image.as_deref());
+        append_inline_spacer(&mut self.out, &mut self.attrs, margin(PropId::MarginRight));
+    }
+
+    fn pseudo_box(
+        &mut self,
+        ps: StyleRef<'_>,
+        content: Option<ValueRef<'_>>,
+        host: Node<'_>,
+        host_style: Option<StyleRef<'_>>,
+        image: Option<&CStr>,
+    ) {
+        let box_start = self.out.len();
+        let side = |p, w, st| inline_box_side_px(Some(ps), p, w, st);
+        append_inline_spacer(
+            &mut self.out,
+            &mut self.attrs,
+            side(
+                PropId::PaddingLeft,
+                PropId::BorderLeftWidth,
+                PropId::BorderLeftStyle,
+            ),
+        );
+        let start = self.out.len();
+        match image {
             Some(url) => self.push_atomic(crate::media::build_generated_image_box(url)),
-            None => self.pseudo_text(ps, content, host),
+            None => self.pseudo_text(ps, content, host, host_style),
         }
-        append_inline_spacer(&mut self.out, &mut self.attrs, side(PropId::PaddingRight));
-        append_inline_spacer(&mut self.out, &mut self.attrs, side(PropId::MarginRight));
+        let rise = pseudo_vertical_align_rise(ps, host_style);
+        if rise != 0.0 && self.out.len() > start {
+            let mut a = InlineAttr::new(inline_kind::RISE, start, self.out.len() - start);
+            a.box_h = rise;
+            self.attrs.push(a);
+        }
+        append_inline_spacer(
+            &mut self.out,
+            &mut self.attrs,
+            side(
+                PropId::PaddingRight,
+                PropId::BorderRightWidth,
+                PropId::BorderRightStyle,
+            ),
+        );
+        if self.out.len() > box_start {
+            self.attrs.push(
+                InlineAttr::new(inline_kind::ELEMENT, box_start, self.out.len() - box_start)
+                    .with_style(ps.as_ptr()),
+            );
+        }
     }
 
     pub(crate) fn synthesize_small_caps(&mut self, start: usize, end: usize, font_size: f64) {
@@ -398,47 +445,27 @@ impl<'a> Collector<'a> {
         }
     }
 
-    fn pseudo_text(&mut self, ps: StyleRef<'_>, content: Option<ValueRef<'_>>, host: Node<'_>) {
+    fn pseudo_text(
+        &mut self,
+        ps: StyleRef<'_>,
+        content: Option<ValueRef<'_>>,
+        host: Node<'_>,
+        host_style: Option<StyleRef<'_>>,
+    ) {
         let start = self.out.len();
         pseudo::append_content(&mut self.out, content, Some(host), Some(ps));
         let end = self.out.len();
         if end == start {
             return;
         }
-        let attrs = &mut self.attrs;
-        if let Some((px, 0)) = ps.get(PropId::FontSize).and_then(ValueRef::length)
-            && px > 0.0
-        {
-            emit_font_size(attrs, start, end, px);
-        }
-        let mut color = ps.text_fill_color().and_then(ValueRef::color);
-        if ps
-            .keyword_of(PropId::Visibility)
-            .is_some_and(|v| matches!(v.to_bytes(), b"hidden" | b"collapse"))
-        {
-            let mut c = color.unwrap_or([0, 0, 0, 0]);
-            c[3] = 0;
-            color = Some(c);
-        }
-        if let Some(c) = color {
-            emit_color(attrs, start, end, c);
-        }
+        emit_attr(&mut self.attrs, inline_kind::GENERATED, start, end);
+        crate::generated::emit_pseudo_text_attrs(&mut self.attrs, ps, host_style, start, end);
         if let Some(f) = ps
             .get(PropId::FontFamily)
             .filter(|v| v.kind() == southstar_style::Kind::Keyword)
             .and_then(ValueRef::keyword_text)
         {
-            emit_font_family(attrs, start, end, f);
-        }
-        let weight = ps
-            .get(PropId::FontWeight)
-            .map_or(-1, |v| v.font_weight_or(-1));
-        if weight > 0 {
-            emit_font_weight(attrs, start, end, weight);
-        }
-        let fst = ps.get(PropId::FontStyle);
-        if fst.is_some_and(ValueRef::font_slanted) {
-            emit_attr(attrs, inline_kind::ITALIC, start, end);
+            emit_font_family(&mut self.attrs, start, end, f);
         }
     }
 
@@ -633,7 +660,7 @@ impl<'a> Collector<'a> {
             && before.get(PropId::Content).is_some()
             && !(pseudo_blocks && self.state.pseudo_block_before)
         {
-            self.pseudo_inline(before, n);
+            self.pseudo_inline(before, n, s);
         }
         for c in children(n) {
             self.walk(c, depth + 1);
@@ -642,7 +669,7 @@ impl<'a> Collector<'a> {
             && after.get(PropId::Content).is_some()
             && !(pseudo_blocks && self.state.pseudo_block_after)
         {
-            self.pseudo_inline(after, n);
+            self.pseudo_inline(after, n, s);
         }
 
         self.text_transform = prev_text_transform;
@@ -751,4 +778,37 @@ fn inline_box_side_px(
         }
     }
     side
+}
+
+fn vertical_align_length_px(text: &str, ps: StyleRef<'_>) -> Option<f64> {
+    let own_font = length_or(ps.get(PropId::FontSize), 16.0);
+    let scaled = |suffix: &str, unit: f64| {
+        text.strip_suffix(suffix)
+            .and_then(|n| n.parse::<f64>().ok())
+            .map(|n| n * unit)
+    };
+    scaled("px", 1.0)
+        .or_else(|| scaled("rem", 16.0))
+        .or_else(|| scaled("em", own_font))
+        .or_else(|| {
+            scaled(
+                "%",
+                southstar_paint::css_line_height_px(Some(ps)).max(0.0) / 100.0,
+            )
+        })
+}
+
+fn pseudo_vertical_align_rise(ps: StyleRef<'_>, host_style: Option<StyleRef<'_>>) -> f64 {
+    let Some(va) = ps.get(PropId::VerticalAlign) else {
+        return 0.0;
+    };
+    let host_font = length_or(host_style.and_then(|h| h.get(PropId::FontSize)), 16.0);
+    let Some(text) = va.keyword_text().and_then(|t| t.to_str().ok()) else {
+        return 0.0;
+    };
+    match text {
+        "super" => host_font / 3.0 + 1.0,
+        "sub" => -(host_font / 5.0 + 1.0),
+        _ => vertical_align_length_px(text, ps).unwrap_or(0.0),
+    }
 }

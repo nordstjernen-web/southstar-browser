@@ -119,6 +119,7 @@ pub(crate) fn apply_layout_attrs(list: &AttrList, b: BoxRef<'_>) {
                 insert(list, Some(Attribute::rise(-3000)), r.start, r.len);
                 Some(Attribute::scale(0.75))
             }
+            k::RISE => Some(Attribute::rise((r.box_h * SCALE) as i32)),
             k::SMALL_CAPS => Some(Attribute::variant(text_layout::VARIANT_SMALL_CAPS)),
             k::NO_WRAP => Some(Attribute::allow_breaks(false)),
             k::SPACER => Some(Attribute::shape_rect(Rectangle {
