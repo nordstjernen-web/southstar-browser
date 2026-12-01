@@ -146,6 +146,35 @@ fn siblings_from(start: Option<Node<'_>>) -> impl Iterator<Item = Node<'_>> {
     core::iter::successors(start, |c| c.next_sibling())
 }
 
+fn starts_loose_cell_run(c: Node<'_>, styles: Styles) -> bool {
+    if !is_cell_element(c, styles) {
+        return false;
+    }
+    let mut p = c.prev_sibling();
+    while let Some(prev) = p {
+        if is_cell_element(prev, styles) {
+            return false;
+        }
+        if is_table_row(prev, styles) || node_is_row_group(prev, styles) {
+            return true;
+        }
+        p = prev.prev_sibling();
+    }
+    true
+}
+
+fn loose_cell_run_end<'a>(c: Node<'a>, styles: Styles) -> Option<Node<'a>> {
+    siblings_from(Some(c)).find(|&x| is_table_row(x, styles) || node_is_row_group(x, styles))
+}
+
+fn collect_row_entry<'a>(c: Node<'a>, styles: Styles, out: &mut Vec<Node<'a>>, depth: i32) {
+    if !is_cell_element(c, styles) {
+        collect_rows_recurse(c, styles, out, depth);
+    } else if starts_loose_cell_run(c, styles) {
+        out.push(c);
+    }
+}
+
 fn collect_rows_recurse<'a>(n: Node<'a>, styles: Styles, out: &mut Vec<Node<'a>>, depth: i32) {
     if depth >= MAX_DEPTH {
         return;
@@ -168,8 +197,13 @@ fn collect_rows_recurse<'a>(n: Node<'a>, styles: Styles, out: &mut Vec<Node<'a>>
             return;
         }
     }
+    let in_row_group = n.is_element() && node_is_row_group(n, styles);
     for c in siblings_from(n.first_child()) {
-        collect_rows_recurse(c, styles, out, depth + 1);
+        if in_row_group {
+            collect_row_entry(c, styles, out, depth + 1);
+        } else {
+            collect_rows_recurse(c, styles, out, depth + 1);
+        }
     }
 }
 
@@ -212,7 +246,7 @@ fn collect_rows<'a>(table: Node<'a>, styles: Styles) -> Vec<Node<'a>> {
             RowGroup::Footer => &mut footer,
             RowGroup::Body => &mut body,
         };
-        collect_rows_recurse(c, styles, dst, 0);
+        collect_row_entry(c, styles, dst, 0);
     }
     header.extend(body);
     header.extend(footer);
@@ -294,6 +328,25 @@ fn flush_pending_before<'a>(
     }
 }
 
+fn table_internal_run_end<'a>(start: Node<'a>, styles: Styles) -> Option<Node<'a>> {
+    siblings_from(Some(start))
+        .find(|&c| !(node_is_table_internal(Some(c), styles) || is_table_run_gap(c, styles)))
+}
+
+fn cell_append_anonymous_table<'a>(
+    cell: BoxRef<'a>,
+    start: Node<'a>,
+    styles: Styles,
+    pending_before: &mut Option<BoxRef<'a>>,
+) -> Option<Node<'a>> {
+    let end = table_internal_run_end(start, styles);
+    flush_pending_before(cell, pending_before, Some(start), styles);
+    if let Some(anon) = build_anonymous_table(Some(start), end, styles) {
+        append_child(cell, anon);
+    }
+    end
+}
+
 fn build_cell<'a>(n: Node<'_>, styles: Styles) -> BoxRef<'a> {
     let cell = BoxPool::new_box(BOX_TABLE_CELL);
     cell.set_dom(Some(n));
@@ -314,7 +367,9 @@ fn build_cell<'a>(n: Node<'_>, styles: Styles) -> BoxRef<'a> {
     let mut pending_before = cell_pseudo_before(cell, n, s);
     let mut c = n.first_child();
     while let Some(cur) = c {
-        if continues_inline_run(cur, styles) {
+        if node_is_table_internal(Some(cur), styles) {
+            c = cell_append_anonymous_table(cell, cur, styles, &mut pending_before);
+        } else if continues_inline_run(cur, styles) {
             let start = cur;
             while let Some(x) = c.filter(|&x| continues_inline_run(x, styles)) {
                 c = x.next_sibling();
@@ -482,7 +537,10 @@ fn build_anonymous_table_cell<'a>(n: Node<'_>, styles: Styles) -> Option<BoxRef<
     Some(cell)
 }
 
-fn build_table_row<'a>(tr: Node<'_>, styles: Styles) -> BoxRef<'a> {
+fn build_table_row<'a>(tr: Node<'_>, styles: Styles) -> Option<BoxRef<'a>> {
+    if is_cell_element(tr, styles) {
+        return build_row_from_cell_run(Some(tr), loose_cell_run_end(tr, styles), None, styles);
+    }
     let row = BoxPool::new_box(BOX_TABLE_ROW);
     row.set_dom(Some(tr));
     row.set_style(styles.get(tr).map_or(core::ptr::null(), StyleRef::as_ptr));
@@ -512,7 +570,7 @@ fn build_table_row<'a>(tr: Node<'_>, styles: Styles) -> BoxRef<'a> {
         });
         append_child(cell, child);
     }
-    row
+    Some(row)
 }
 
 fn until<'a>(start: Option<Node<'a>>, end: Option<Node<'a>>) -> impl Iterator<Item = Node<'a>> {
@@ -544,6 +602,12 @@ fn build_row_from_cell_run<'a>(
     None
 }
 
+fn append_table_row<'a>(table: BoxRef<'a>, row: Option<BoxRef<'a>>) {
+    if let Some(row) = row {
+        append_child(table, row);
+    }
+}
+
 pub fn build_table<'a>(n: Node<'_>, styles: Styles) -> BoxRef<'a> {
     let table = BoxPool::new_box(BOX_TABLE);
     table.set_dom(Some(n));
@@ -555,13 +619,7 @@ pub fn build_table<'a>(n: Node<'_>, styles: Styles) -> BoxRef<'a> {
         }
     }
     let rows = collect_rows(n, styles);
-    let has_direct_cells =
-        rows.is_empty() && siblings_from(n.first_child()).any(|c| is_cell_element(c, styles));
-    if rows.is_empty() && has_direct_cells {
-        if let Some(row) = build_row_from_cell_run(n.first_child(), None, Some(n), styles) {
-            append_child(table, row);
-        }
-    } else if rows.is_empty() {
+    if rows.is_empty() {
         if let Some(cell) = build_anonymous_table_cell(n, styles) {
             let row = BoxPool::new_box(BOX_TABLE_ROW);
             row.set_dom(Some(n));
@@ -570,7 +628,7 @@ pub fn build_table<'a>(n: Node<'_>, styles: Styles) -> BoxRef<'a> {
         }
     } else {
         for r in rows {
-            append_child(table, build_table_row(r, styles));
+            append_table_row(table, build_table_row(r, styles));
         }
     }
     table
@@ -593,11 +651,11 @@ fn flush_anonymous_cell_run(
 
 fn append_anonymous_table_rows(table: BoxRef<'_>, c: Node<'_>, styles: Styles) {
     if is_table_row(c, styles) {
-        append_child(table, build_table_row(c, styles));
+        append_table_row(table, build_table_row(c, styles));
     } else if node_is_row_group(c, styles) {
         for r in siblings_from(c.first_child()) {
-            if is_table_row(r, styles) {
-                append_child(table, build_table_row(r, styles));
+            if is_table_row(r, styles) || starts_loose_cell_run(r, styles) {
+                append_table_row(table, build_table_row(r, styles));
             }
         }
     }

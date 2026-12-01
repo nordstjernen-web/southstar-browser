@@ -3,6 +3,14 @@ Changelog:
 
 Southstar Browser 1.0.12-dev:
 ======
+* Layout: table cells placed directly in a table or row group that also has
+  rows are wrapped, each run up to the next row or row group, in one anonymous
+  row (CSS 2.1 section 17.2.1) instead of laying out as 0x0 boxes. Rows,
+  row groups and cells placed directly inside a table cell are wrapped in
+  their own anonymous table inside that cell, instead of vanishing or
+  moving to the outer table. Known gaps: non-table children of a row group
+  still get no anonymous row of their own, and a cell-only table's
+  anonymous row no longer carries the table as its DOM node.
 * DOM: `children`, `childNodes` and `getElementsByTagName` collections are no
   longer rebuilt after a change to an `id`, `class`, `name` or `form`
   attribute, which cannot change what they hold. A loop over
