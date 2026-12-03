@@ -3,6 +3,10 @@ Changelog:
 
 Southstar Browser 1.0.12-dev:
 ======
+* Dependencies updated to their newest compatible releases, among them
+  rustls 0.23.47, wasmi 2.0.5, brotli-decompressor 6.4.1, image-webp 0.2.5
+  and arrayvec 0.7.9. ICU4X stays at 2.3: boa_icu_provider 0.22, its
+  newest release, requires ICU ~2.3.
 * DOM: `children`, `childNodes` and `getElementsByTagName` collections are no
   longer rebuilt after a change to an `id`, `class`, `name` or `form`
   attribute, which cannot change what they hold. A loop over
