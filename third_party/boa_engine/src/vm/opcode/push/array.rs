@@ -1,8 +1,11 @@
+use thin_vec::ThinVec;
+
 use crate::{
     Context, JsExpect, JsResult, JsValue,
     builtins::Array,
+    object::IndexedProperties,
     string::StaticJsStrings,
-    vm::opcode::{Operation, RegisterOperand},
+    vm::opcode::{IndexOperand, Operation, RegisterOperand},
 };
 
 /// `StoreNewArray` implements the Opcode Operation for `Opcode::StoreNewArray`
@@ -27,6 +30,37 @@ impl StoreNewArray {
 impl Operation for StoreNewArray {
     const NAME: &'static str = "StoreNewArray";
     const INSTRUCTION: &'static str = "INST - StoreNewArray";
+    const COST: u8 = 3;
+}
+
+/// `StoreNewArrayWithCapacity` implements the Opcode Operation for
+/// `Opcode::StoreNewArrayWithCapacity`
+///
+/// Operation:
+///  - Store an empty array that has room for a number of elements in dst.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct StoreNewArrayWithCapacity;
+
+impl StoreNewArrayWithCapacity {
+    #[inline(always)]
+    pub(crate) fn operation(
+        (array, capacity): (RegisterOperand, IndexOperand),
+        context: &mut Context,
+    ) {
+        let value = context
+            .intrinsics()
+            .templates()
+            .array()
+            .create(Array, Vec::from([JsValue::new(0)]));
+        value.borrow_mut().properties_mut().indexed_properties =
+            IndexedProperties::DenseI32(ThinVec::with_capacity(capacity.into()));
+        context.vm.set_register(array.into(), value.into());
+    }
+}
+
+impl Operation for StoreNewArrayWithCapacity {
+    const NAME: &'static str = "StoreNewArrayWithCapacity";
+    const INSTRUCTION: &'static str = "INST - StoreNewArrayWithCapacity";
     const COST: u8 = 3;
 }
 

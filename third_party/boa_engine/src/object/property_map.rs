@@ -379,18 +379,25 @@ impl IndexedProperties {
     /// the storage is sparse and the caller should fall back to the slow path.
     ///
     /// Handles type transitions: `DenseI32` → `DenseF64` → `DenseElement`.
+    /// Returns an empty vector with the capacity of `elements`, and room for one more element
+    /// if that is full, for the vector that takes its place when the element type changes.
+    fn with_room_of<T, U>(elements: &ThinVec<T>) -> ThinVec<U> {
+        ThinVec::with_capacity(elements.capacity().max(elements.len() + 1))
+    }
+
     pub(crate) fn push_dense(&mut self, value: &JsValue) -> bool {
         match self {
             Self::DenseI32(vec) => {
                 if let Some(i) = value.as_i32() {
                     vec.push(i);
                 } else if let Some(n) = value.as_number() {
-                    let mut new_vec: ThinVec<f64> = vec.iter().copied().map(f64::from).collect();
+                    let mut new_vec = Self::with_room_of(vec);
+                    new_vec.extend(vec.iter().copied().map(f64::from));
                     new_vec.push(n);
                     *self = Self::DenseF64(new_vec);
                 } else {
-                    let mut new_vec: ThinVec<JsValue> =
-                        vec.iter().copied().map(JsValue::from).collect();
+                    let mut new_vec = Self::with_room_of(vec);
+                    new_vec.extend(vec.iter().copied().map(JsValue::from));
                     new_vec.push(value.clone());
                     *self = Self::DenseElement(new_vec);
                 }
@@ -400,8 +407,8 @@ impl IndexedProperties {
                 if let Some(n) = value.as_number() {
                     vec.push(n);
                 } else {
-                    let mut new_vec: ThinVec<JsValue> =
-                        vec.iter().copied().map(JsValue::from).collect();
+                    let mut new_vec = Self::with_room_of(vec);
+                    new_vec.extend(vec.iter().copied().map(JsValue::from));
                     new_vec.push(value.clone());
                     *self = Self::DenseElement(new_vec);
                 }
@@ -657,6 +664,14 @@ impl PropertyMap {
     pub fn insert(&mut self, key: &PropertyKey, property: CompletePropertyDescriptor) -> bool {
         let mut dummy_slot = Slot::new();
         self.insert_with_slot(key, property, &mut dummy_slot)
+    }
+
+    /// Appends the value of a data property that takes an object from its shape to `shape`.
+    ///
+    /// `shape` must be the shape the current one gets when that property is added to it.
+    pub(crate) fn append_with_shape(&mut self, shape: Shape, value: JsValue) {
+        self.storage.push(value);
+        self.shape = shape;
     }
 
     /// Insert the given property descriptor with the given key [`PropertyMap`].
