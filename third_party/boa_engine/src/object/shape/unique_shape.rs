@@ -1,4 +1,8 @@
-use std::{cell::RefCell, fmt::Debug};
+use std::{
+    cell::RefCell,
+    fmt::Debug,
+    sync::atomic::{AtomicUsize, Ordering},
+};
 
 use boa_gc::{Finalize, Gc, GcRefCell, Trace, WeakGc};
 
@@ -10,6 +14,18 @@ use super::{
 };
 
 /// The internal representation of [`UniqueShape`].
+/// Counts the changes made to a unique shape in place, which leave its address as it was.
+static IN_PLACE_CHANGES: AtomicUsize = AtomicUsize::new(0);
+
+/// Returns a number that changes whenever a unique shape gains a property, or is given another
+/// property table or prototype, without becoming a new shape.
+///
+/// A cached fact about the properties a unique shape lacks holds while this number stays the same.
+#[must_use]
+pub(crate) fn in_place_changes() -> usize {
+    IN_PLACE_CHANGES.load(Ordering::Relaxed)
+}
+
 #[derive(Default, Debug, Trace, Finalize)]
 struct Inner {
     /// The property table that maps a [`PropertyKey`] to a slot in the objects storage.
@@ -51,6 +67,7 @@ impl UniqueShape {
     ) {
         *self.inner.property_table.borrow_mut() = property_table;
         *self.inner.prototype.borrow_mut() = prototype;
+        IN_PLACE_CHANGES.fetch_add(1, Ordering::Relaxed);
     }
 
     /// Get the prototype of the [`UniqueShape`].
@@ -67,6 +84,7 @@ impl UniqueShape {
     pub(crate) fn insert_property_transition(&self, key: TransitionKey) -> Self {
         let mut property_table = self.property_table().borrow_mut();
         property_table.insert(key.property_key, key.attributes);
+        IN_PLACE_CHANGES.fetch_add(1, Ordering::Relaxed);
         self.clone()
     }
 

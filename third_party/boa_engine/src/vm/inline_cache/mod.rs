@@ -10,6 +10,7 @@ use crate::{
     object::shape::{
         Shape, WeakShape,
         slot::{Slot, SlotAttributes},
+        unique_shape::in_place_changes,
     },
 };
 
@@ -42,6 +43,62 @@ impl LookedUp {
     }
 }
 
+/// The longest prototype chain an [`Addition`] remembers.
+const ADDITION_CHAIN_CAPACITY: usize = 4;
+
+/// The prototype chain a property addition was checked against: no object on it has the
+/// property, and all of them have the ordinary property methods.
+#[derive(Clone, Debug)]
+pub(crate) struct CheckedChain {
+    shapes: ArrayVec<usize, ADDITION_CHAIN_CAPACITY>,
+    in_place_changes: usize,
+}
+
+impl CheckedChain {
+    /// Records the shapes of the objects on the prototype chain of `shape`, or `None` if the
+    /// chain is longer than an [`Addition`] remembers.
+    pub(crate) fn of(shape: &Shape) -> Option<Self> {
+        let mut shapes = ArrayVec::new();
+        let mut prototype = shape.prototype();
+        while let Some(object) = prototype {
+            let object = object.borrow();
+            shapes.try_push(object.shape().to_addr_usize()).ok()?;
+            prototype = object.prototype();
+        }
+        Some(Self {
+            shapes,
+            in_place_changes: in_place_changes(),
+        })
+    }
+
+    fn holds_for(&self, shape: &Shape) -> bool {
+        if self.in_place_changes != in_place_changes() {
+            return false;
+        }
+        let mut prototype = shape.prototype();
+        for expected in &self.shapes {
+            let Some(object) = prototype else {
+                return false;
+            };
+            let object = object.borrow();
+            if object.shape().to_addr_usize() != *expected {
+                return false;
+            }
+            prototype = object.prototype();
+        }
+        prototype.is_none()
+    }
+}
+
+/// What an inline cache remembers about adding its property to objects of one shape: the shape
+/// they get, and for an assignment the prototype chain that was checked.
+#[derive(Clone, Debug, Trace, Finalize)]
+pub(crate) struct Addition {
+    shape: WeakShape,
+    #[unsafe_ignore_trace]
+    chain: Option<CheckedChain>,
+}
+
 #[cfg(test)]
 mod tests;
 
@@ -68,6 +125,8 @@ pub(crate) struct CacheEntry {
     pub(crate) prototype_shape_addr: usize,
     #[unsafe_ignore_trace]
     pub(crate) slot: Slot,
+    /// Set when the entry is about objects that do not have the property yet.
+    pub(crate) addition: Option<Box<Addition>>,
 }
 
 /// An inline cache entry for a property access.
@@ -120,7 +179,8 @@ impl InlineCache {
     #[cold]
     fn drop_dead_entries(&self, collections: usize) {
         self.entries.borrow_mut().retain(|entry| {
-            entry.shape.upgrade().is_some()
+            entry.addition.is_none()
+                && entry.shape.upgrade().is_some()
                 && entry
                     .prototype_shape
                     .as_ref()
@@ -145,20 +205,24 @@ impl InlineCache {
         self.drop_dead_entries(boa_gc::collections());
         let mut entries = self.entries.borrow_mut();
 
-        // Add a new entry if there's space.
-        if entries
-            .try_push(CacheEntry {
-                shape: shape.into(),
-                prototype_shape,
-                shape_addr: shape.to_addr_usize(),
-                prototype_shape_addr,
-                slot,
-            })
-            .is_err()
-        {
-            // Polymorphic cache is full, transition to megamorphic.
-            self.megamorphic.set(true);
-            entries.clear();
+        let entry = CacheEntry {
+            shape: shape.into(),
+            prototype_shape,
+            shape_addr: shape.to_addr_usize(),
+            prototype_shape_addr,
+            slot,
+            addition: None,
+        };
+        // Add a new entry if there's space, taking the place of an addition before giving up:
+        // additions never make a cache megamorphic.
+        if let Err(full) = entries.try_push(entry) {
+            if let Some(addition) = entries.iter_mut().find(|entry| entry.addition.is_some()) {
+                *addition = full.element();
+            } else {
+                // Polymorphic cache is full, transition to megamorphic.
+                self.megamorphic.set(true);
+                entries.clear();
+            }
         }
     }
 
@@ -169,6 +233,17 @@ impl InlineCache {
     /// object it runs on (redefining the accessor as a data property shifts the storage), or the
     /// prototype the slot was found on (deleting a property of the prototype shifts its storage).
     /// The slot then describes the old layout, so it is not cached.
+    /// Remembers an assignment that added this cache's property to an object that had the shape
+    /// in `looked_up`, giving it the shape `current`.
+    ///
+    /// The caller has checked that no object on the prototype chain has the property and that
+    /// all of them have the ordinary property methods.
+    pub(crate) fn set_assigned_addition(&self, looked_up: &LookedUp, current: &Shape, slot: Slot) {
+        if let Some(chain) = CheckedChain::of(&looked_up.shape) {
+            self.set_addition(&looked_up.shape, current, slot, Some(chain));
+        }
+    }
+
     pub(crate) fn set_after_access(&self, looked_up: &LookedUp, current: &Shape, slot: Slot) {
         if slot.attributes.is_accessor_descriptor()
             && looked_up.shape.to_addr_usize() != current.to_addr_usize()
@@ -207,7 +282,7 @@ impl InlineCache {
         let entries = self.entries.borrow();
         let position = entries
             .iter()
-            .position(|entry| entry.shape_addr == shape_addr)?;
+            .position(|entry| entry.shape_addr == shape_addr && entry.addition.is_none())?;
         let entry = &entries[position];
         let slot = entry.slot;
         if slot.attributes.contains(SlotAttributes::PROTOTYPE) {
@@ -221,5 +296,80 @@ impl InlineCache {
             }
         }
         Some(slot)
+    }
+
+    /// Remembers that objects of shape `from` get the shape `to` and the property in `slot`
+    /// when this cache's property is added to them.
+    ///
+    /// `chain` is the prototype chain an assignment checked, and `None` for a definition, which
+    /// does not look at the prototypes.
+    pub(crate) fn set_addition(
+        &self,
+        from: &Shape,
+        to: &Shape,
+        slot: Slot,
+        chain: Option<CheckedChain>,
+    ) {
+        if self.megamorphic.get() || from.is_unique() || to.is_unique() {
+            return;
+        }
+        let collections = boa_gc::collections();
+        if self.collections.get() != collections {
+            self.drop_dead_entries(collections);
+        }
+
+        let shape_addr = from.to_addr_usize();
+        let mut entries = self.entries.borrow_mut();
+        if let Some(entry) = entries
+            .iter_mut()
+            .find(|entry| entry.shape_addr == shape_addr && entry.addition.is_some())
+        {
+            entry.slot = slot;
+            entry.addition = Some(Box::new(Addition {
+                shape: to.into(),
+                chain,
+            }));
+            return;
+        }
+        if entries.is_full() {
+            return;
+        }
+        entries.push(CacheEntry {
+            shape: from.into(),
+            prototype_shape: None,
+            shape_addr,
+            prototype_shape_addr: 0,
+            slot,
+            addition: Some(Box::new(Addition {
+                shape: to.into(),
+                chain,
+            })),
+        });
+    }
+
+    /// Returns the shape and the slot an object of `shape` gets when this cache's property is
+    /// added to it, if that was remembered and still holds.
+    pub(crate) fn addition(&self, shape: &Shape) -> Option<(Shape, Slot)> {
+        if self.megamorphic.get() {
+            return None;
+        }
+        let collections = boa_gc::collections();
+        if self.collections.get() != collections {
+            self.drop_dead_entries(collections);
+            return None;
+        }
+
+        let shape_addr = shape.to_addr_usize();
+        let entries = self.entries.borrow();
+        let entry = entries
+            .iter()
+            .find(|entry| entry.shape_addr == shape_addr && entry.addition.is_some())?;
+        let addition = entry.addition.as_ref()?;
+        if let Some(chain) = &addition.chain
+            && !chain.holds_for(shape)
+        {
+            return None;
+        }
+        Some((addition.shape.upgrade()?, entry.slot))
     }
 }

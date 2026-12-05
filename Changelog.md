@@ -3,6 +3,22 @@ Changelog:
 
 Southstar Browser 1.0.12-dev:
 ======
+* JavaScript: constructors, `apply` and literals are faster, from a second
+  profile of the engine. Adding a property goes through the inline cache:
+  `this.x = v` in a constructor and the properties of a small object literal
+  push the value and switch the object to the shape remembered for that
+  step, instead of looking the property up, walking the prototype chain and
+  searching the shape's transitions each time. `new` reads the constructor's
+  `prototype` from a remembered slot, and `f.apply(thisArg, arguments)` or
+  `f.apply(thisArg, array)` copies a dense argument list in one step instead
+  of reading `length` and each index as properties. An array literal of five
+  or more elements is created with room for them. In the shell a constructor
+  that sets four properties runs 32% faster and one that sets eight 42%
+  faster, classes built on `initialize.apply(this, arguments)` 32% faster,
+  and building a tree of object and array literals 22% faster. Octane scores
+  stay where they were. The garbage collector is now the largest cost in
+  allocation-heavy code: each collection passes over the whole heap several
+  times, which is a property of its design and not changed here.
 * JavaScript is faster where a profile of the engine showed the most time
   lost. Writing array elements one after another (`a[i] = v`,
   `a[a.length] = v`, filling a `new Array(n)`) keeps the array a plain vector

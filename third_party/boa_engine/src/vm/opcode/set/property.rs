@@ -8,7 +8,10 @@ use crate::{
     builtins::{Array, function::set_function_name},
     object::{
         JsObject,
-        internal_methods::{InternalMethodPropertyContext, set_new_ordinary_data_property},
+        internal_methods::{
+            InternalMethodPropertyContext, has_ordinary_property_methods,
+            set_new_ordinary_data_property,
+        },
         shape::slot::{Slot, SlotAttributes},
     },
     property::{PropertyDescriptor, PropertyKey},
@@ -69,22 +72,32 @@ fn set_by_name(
         }
         return Ok(());
     }
+    let own_receiver = receiver
+        .as_object()
+        .is_some_and(|receiver| JsObject::equals(&receiver, &object));
+    if own_receiver
+        && object_borrowed.extensible
+        && has_ordinary_property_methods(&object)
+        && let Some((shape, _)) = ic.addition(object_borrowed.shape())
+    {
+        drop(object_borrowed);
+        object
+            .borrow_mut()
+            .properties_mut()
+            .append_with_shape(shape, value);
+        return Ok(());
+    }
     let looked_up = LookedUp::new(object_borrowed.shape());
     drop(object_borrowed);
 
     let name: PropertyKey = ic.name.clone().into();
 
-    if receiver
-        .as_object()
-        .is_some_and(|receiver| JsObject::equals(&receiver, &object))
-    {
+    if own_receiver {
         let mut slot = Slot::new();
         if set_new_ordinary_data_property(&object, &name, &value, &mut slot) {
-            if slot.is_cacheable() {
-                let ic = &context.vm.frame().code_block.ic[usize::from(index)];
-                let object_borrowed = object.borrow();
-                ic.set_after_access(&looked_up, object_borrowed.shape(), slot);
-            }
+            let ic = &context.vm.frame().code_block.ic[usize::from(index)];
+            let object_borrowed = object.borrow();
+            ic.set_assigned_addition(&looked_up, object_borrowed.shape(), slot);
             return Ok(());
         }
     }

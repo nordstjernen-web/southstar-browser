@@ -214,6 +214,7 @@ impl CodeBlock {
                 | Instruction::SetPropertyByName { .. }
                 | Instruction::SetPropertyByNameWithThis { .. }
                 | Instruction::DefineOwnPropertyByName { .. }
+                | Instruction::DefineOwnPropertyByNameCached { .. }
                 | Instruction::DefineClassStaticMethodByName { .. }
                 | Instruction::DefineClassMethodByName { .. }
                 | Instruction::SetPropertyGetterByName { .. }
@@ -347,6 +348,7 @@ impl CodeBlock {
                 | Instruction::PushElisionToArray { .. }
                 | Instruction::PushIteratorToArray { .. }
                 | Instruction::StoreNewArray { .. }
+                | Instruction::StoreNewArrayWithCapacity { .. }
                 | Instruction::GeneratorYield { .. }
                 | Instruction::AsyncGeneratorYield { .. }
                 | Instruction::AsyncGeneratorClose

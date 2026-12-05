@@ -422,6 +422,9 @@ impl CodeBlock {
             | Instruction::CreateUnmappedArgumentsObject { dst }
             | Instruction::RestParameterInit { dst }
             | Instruction::StoreNewArray { dst } => format!("dst:{dst}"),
+            Instruction::StoreNewArrayWithCapacity { dst, capacity } => {
+                format!("dst:{dst}, capacity:{capacity}")
+            }
             Instruction::ToInt32 { dst, src } => format!("dst:{dst}, src:{src}"),
             Instruction::Add { lhs, rhs, dst }
             | Instruction::Sub { lhs, rhs, dst }
@@ -720,6 +723,11 @@ impl CodeBlock {
                 value,
                 object,
                 ic_index,
+            }
+            | Instruction::DefineOwnPropertyByNameCached {
+                object,
+                value,
+                ic_index,
             } => {
                 let ic = &self.ic[u32::from(*ic_index) as usize];
                 format!("object:{object}, value:{value}, ic:{ic}")
@@ -965,9 +973,7 @@ impl CodeBlock {
             ),
             Instruction::DecorateClass { state, dst } => format!("state:{state}, dst:{dst}"),
             Instruction::InitializeStaticElements { state } => format!("state:{state}"),
-            Instruction::Reserved12
-            | Instruction::Reserved13
-            | Instruction::Reserved14
+            Instruction::Reserved14
             | Instruction::Reserved15
             | Instruction::Reserved16
             | Instruction::Reserved17
