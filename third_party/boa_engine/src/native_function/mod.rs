@@ -201,6 +201,12 @@ impl NativeFunction {
         }
     }
 
+    /// Whether this is the function `function` was made into by [`NativeFunction::from_fn_ptr`].
+    /// A `false` for the same function is possible, since a function need not have one address.
+    pub(crate) fn is_fn_ptr(&self, function: NativeFunctionPointer) -> bool {
+        matches!(self.inner, Inner::PointerFn(own) if std::ptr::fn_addr_eq(own, function))
+    }
+
     /// Creates a `NativeFunction` from a function returning a [`Future`]-like.
     ///
     /// The returned `NativeFunction` will return an ECMAScript `Promise` that will be fulfilled

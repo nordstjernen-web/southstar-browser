@@ -58,6 +58,14 @@ pub(crate) struct CacheEntry {
     /// the prototype's storage and gives it a new shape, while objects inheriting from it keep
     /// theirs. The entry is valid only while the prototype still has this shape.
     pub(crate) prototype_shape: Option<WeakShape>,
+    /// The address of `shape`, compared on a lookup instead of following the weak pointer.
+    /// It identifies the shape for as long as the shape is alive, which
+    /// [`InlineCache::drop_dead_entries`] checks after every collection.
+    #[unsafe_ignore_trace]
+    pub(crate) shape_addr: usize,
+    /// The address of `prototype_shape`, or zero when there is none.
+    #[unsafe_ignore_trace]
+    pub(crate) prototype_shape_addr: usize,
     #[unsafe_ignore_trace]
     pub(crate) slot: Slot,
 }
@@ -74,6 +82,11 @@ pub(crate) struct InlineCache {
     /// Whether this access site has seen too many shapes and should no longer be cached.
     #[unsafe_ignore_trace]
     pub(crate) megamorphic: Cell<bool>,
+
+    /// The value of [`boa_gc::collections`] when the entries were last known to hold only
+    /// live shapes.
+    #[unsafe_ignore_trace]
+    pub(crate) collections: Cell<usize>,
 }
 
 impl fmt::Display for InlineCache {
@@ -97,7 +110,23 @@ impl InlineCache {
             name,
             entries: GcRefCell::new(ArrayVec::new()),
             megamorphic: Cell::new(false),
+            collections: Cell::new(boa_gc::collections()),
         }
+    }
+
+    /// Removes the entries whose shape, or whose prototype's shape, a collection has freed, so
+    /// that the addresses the remaining entries hold still name the shapes they were taken
+    /// from.
+    #[cold]
+    fn drop_dead_entries(&self, collections: usize) {
+        self.entries.borrow_mut().retain(|entry| {
+            entry.shape.upgrade().is_some()
+                && entry
+                    .prototype_shape
+                    .as_ref()
+                    .is_none_or(|prototype| prototype.upgrade().is_some())
+        });
+        self.collections.set(collections);
     }
 
     pub(crate) fn set(&self, shape: &Shape, slot: Slot) {
@@ -106,19 +135,23 @@ impl InlineCache {
         }
 
         let prototype_shape = if slot.attributes.contains(SlotAttributes::PROTOTYPE) {
-            prototype_shape(shape).as_ref().map(WeakShape::from)
+            prototype_shape(shape)
         } else {
             None
         };
+        let prototype_shape_addr = prototype_shape.as_ref().map_or(0, Shape::to_addr_usize);
+        let prototype_shape = prototype_shape.as_ref().map(WeakShape::from);
 
+        self.drop_dead_entries(boa_gc::collections());
         let mut entries = self.entries.borrow_mut();
-        entries.retain(|entry| entry.shape.upgrade().is_some());
 
         // Add a new entry if there's space.
         if entries
             .try_push(CacheEntry {
                 shape: shape.into(),
                 prototype_shape,
+                shape_addr: shape.to_addr_usize(),
+                prototype_shape_addr,
                 slot,
             })
             .is_err()
@@ -165,17 +198,22 @@ impl InlineCache {
             return None;
         }
 
+        let collections = boa_gc::collections();
+        if self.collections.get() != collections {
+            self.drop_dead_entries(collections);
+        }
+
+        let shape_addr = shape.to_addr_usize();
         let entries = self.entries.borrow();
         let position = entries
             .iter()
-            .position(|entry| entry.shape.points_to(shape))?;
+            .position(|entry| entry.shape_addr == shape_addr)?;
         let entry = &entries[position];
         let slot = entry.slot;
         if slot.attributes.contains(SlotAttributes::PROTOTYPE) {
-            let kept = match (shape.prototype(), entry.prototype_shape.as_ref()) {
-                (Some(prototype), Some(cached)) => cached.points_to(prototype.borrow().shape()),
-                _ => false,
-            };
+            let kept = shape.prototype().is_some_and(|prototype| {
+                prototype.borrow().shape().to_addr_usize() == entry.prototype_shape_addr
+            });
             if !kept {
                 drop(entries);
                 self.entries.borrow_mut().swap_remove(position);
