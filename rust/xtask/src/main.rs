@@ -8,6 +8,7 @@
 mod detect;
 mod install;
 mod options;
+mod pgo;
 
 use std::env;
 use std::path::{Component, Path, PathBuf};
@@ -153,11 +154,15 @@ fn capi_features(configuration: &Configuration) -> Vec<String> {
     features
 }
 
-fn cargo_build(
+const PACKAGES: [&str; 2] = ["southstar", "southstar-capi"];
+
+fn cargo_command(
     options: &Options,
     configuration: &Configuration,
     root: &Path,
-) -> Result<(), String> {
+    packages: &[&str],
+    target_dir: &Path,
+) -> Process {
     let cargo = env::var("CARGO").unwrap_or_else(|_| "cargo".to_owned());
     let mut features: Vec<String> = configuration
         .features
@@ -166,21 +171,16 @@ fn cargo_build(
         .collect();
     features.extend(capi_features(configuration));
     let mut command = Process::new(cargo);
+    command.current_dir(root).args(["build", "--locked"]);
+    for package in packages {
+        command.args(["--package", package]);
+    }
     command
-        .current_dir(root)
-        .args([
-            "build",
-            "--locked",
-            "--package",
-            "southstar",
-            "--package",
-            "southstar-capi",
-        ])
         .arg("--no-default-features")
         .arg("--features")
         .arg(features.join(","))
         .arg("--target-dir")
-        .arg(target_dir(options, root));
+        .arg(target_dir);
     if !options.debug {
         command.arg("--release");
     }
@@ -195,6 +195,29 @@ fn cargo_build(
     if let Some(wgpu) = &configuration.wgpu_native_root {
         command.env("WGPU_NATIVE_ROOT", wgpu);
     }
+    command
+}
+
+fn cargo_build(
+    options: &Options,
+    configuration: &Configuration,
+    root: &Path,
+) -> Result<(), String> {
+    let target = target_dir(options, root);
+    let mut command = if options.pgo {
+        if options.debug {
+            return Err("--pgo needs a release build".to_owned());
+        }
+        let packages = [PACKAGES[0], PACKAGES[1], pgo::SHELL];
+        let work = pgo::work_dir(&target)?;
+        let instrumented = cargo_command(options, configuration, root, &packages, &work);
+        let flags = pgo::train(instrumented, root, &work)?;
+        let mut command = cargo_command(options, configuration, root, &packages, &target);
+        command.env("CARGO_ENCODED_RUSTFLAGS", flags);
+        command
+    } else {
+        cargo_command(options, configuration, root, &PACKAGES, &target)
+    };
     let status = command
         .status()
         .map_err(|err| format!("cannot run cargo: {err}"))?;

@@ -330,6 +330,14 @@ impl Array {
     /// `[[Set]]` and has no indexed property. Adding or removing its last element can then call
     /// no accessor and run into no read-only or inherited element.
     fn dense_array_length(o: &JsObject, context: &Context) -> Option<u32> {
+        let (elements, length) = Self::dense_elements_and_length(o, context)?;
+        (elements == length).then_some(length)
+    }
+
+    /// The number of dense elements of `o` and its length, under the conditions of
+    /// [`Self::dense_array_length`] except that the length may exceed the number of elements:
+    /// the indices from one to the other are holes.
+    fn dense_elements_and_length(o: &JsObject, context: &Context) -> Option<(u32, u32)> {
         if !o.is_array() {
             return None;
         }
@@ -345,10 +353,12 @@ impl Array {
         {
             return None;
         }
-        let len = u32::try_from(object.properties().indexed_properties.dense_len()?).ok()?;
-        if object.properties().storage[0].as_number() != Some(f64::from(len)) {
+        let elements = u32::try_from(object.properties().indexed_properties.dense_len()?).ok()?;
+        let length = object.properties().storage[0].as_number()?;
+        if length < f64::from(elements) || length > f64::from(u32::MAX) || length.fract() != 0.0 {
             return None;
         }
+        let length = length as u32;
         let mut prototype = object.prototype();
         drop(object);
         while let Some(proto) = prototype {
@@ -369,7 +379,34 @@ impl Array {
             }
             prototype = proto.prototype();
         }
-        Some(len)
+        Some((elements, length))
+    }
+
+    /// `Set(o, index, value)` on an array whose dense elements end just before `index`: the
+    /// element is appended to the storage and `length` follows it. Returns `false`, having done
+    /// nothing, when the conditions of [`Self::dense_elements_and_length`] do not hold or `index`
+    /// is not the first index past the elements.
+    pub(crate) fn append_dense_element(
+        o: &JsObject,
+        index: u32,
+        value: &JsValue,
+        context: &Context,
+    ) -> bool {
+        let Some((elements, length)) = Self::dense_elements_and_length(o, context) else {
+            return false;
+        };
+        if index != elements {
+            return false;
+        }
+        let mut object = o.borrow_mut();
+        let properties = object.properties_mut();
+        if !properties.indexed_properties.push_dense(value) {
+            return false;
+        }
+        if index >= length {
+            properties.storage[0] = JsValue::new(index + 1);
+        }
+        true
     }
 
     /// Utility for constructing `Array` objects.
@@ -3592,6 +3629,14 @@ fn array_exotic_define_own_property(
                         }
                         return Ok(false);
                     }
+                    if ordinary_define_own_property(obj, key, desc, context)? {
+                        obj.borrow_mut()
+                            .properties_mut()
+                            .indexed_properties
+                            .densify_if_complete(old_len);
+                        return Ok(true);
+                    }
+                    return Ok(false);
                 }
             }
 

@@ -425,6 +425,26 @@ impl IndexedProperties {
         }
     }
 
+    /// Turns sparse element storage that holds every index below `length` back into dense
+    /// storage. An array filled from its last index down, or around a gap that was closed
+    /// later, is sparse only until its last hole is written.
+    pub(crate) fn densify_if_complete(&mut self, length: u32) {
+        let Self::SparseElement(map) = self else {
+            return;
+        };
+        if length == 0 || map.len() != length as usize {
+            return;
+        }
+        let mut elements = ThinVec::with_capacity(length as usize);
+        for index in 0..length {
+            let Some(value) = map.get(&index) else {
+                return;
+            };
+            elements.push(value.clone());
+        }
+        *self = Self::from_dense_js_value(elements);
+    }
+
     /// Returns `true` if there are no indexed properties.
     pub(crate) fn is_empty(&self) -> bool {
         match self {

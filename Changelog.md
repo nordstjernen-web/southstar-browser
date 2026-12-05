@@ -3,6 +3,35 @@ Changelog:
 
 Southstar Browser 1.0.12-dev:
 ======
+* JavaScript is faster where a profile of the engine showed the most time
+  lost. Writing array elements one after another (`a[i] = v`,
+  `a[a.length] = v`, filling a `new Array(n)`) keeps the array a plain vector
+  instead of turning it into a hash map: 45% to 53% less time. Reading a
+  global variable or calling a global function skips the scope search once
+  its cache is warm (about 20% less), and property reads and method calls
+  compare one address per cache entry (about 10% less). Octane Crypto goes
+  from 438 to 613 and RegExp from 112 to 378; the other benchmarks and the
+  test262 results are unchanged.
+* JavaScript: searching a long string match after match no longer reads the
+  whole string again for every match. `str.split(" ")` and `indexOf(x, from)`
+  started each search from the beginning of the string, and every regular
+  expression search first examined (or copied) the entire string. Splitting a
+  108 KB string into 20,000 words took 177 ms and now takes 1 ms; the same
+  split by `/\s/` went from 38 ms to 2 ms and a global `replace` over it from
+  56 ms to 23 ms. `str.split(/regex/)` also searches with the compiled
+  matcher directly instead of constructing a copy of the regular expression
+  and calling `exec` at every index.
+* Build: `cargo xtask build --pgo` builds with profile-guided optimization.
+  It first builds an instrumented `southstar-jsshell` from the browser's own
+  dependency graph, runs `scripts/pgo/workload.js` on it and gives the
+  profile to the release build (it needs `llvm-profdata`). JavaScript in a
+  page then runs 15% to 30% faster on object, array, closure and string
+  loops; in the shell Octane rises by 10% to 39% (Richards 401 to 522,
+  Typescript 5137 to 6702). It is opt-in: the default build is unchanged.
+  Building for a newer CPU (`x86-64-v2`, `-v3`) was measured too and changes
+  nothing, so the build stays generic. `southstar-jsshell run` now polls an
+  interrupt handler as pages do, so the shell measures and trains the paths
+  the browser runs.
 * JavaScript: the Boa fork follows Boa's `main` branch up to commit 2d8a534c
   of 2026-11-24, three commits past the last update. Nothing changes for
   pages: upstream reworked how built-in methods check their receiver and

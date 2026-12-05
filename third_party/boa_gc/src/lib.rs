@@ -50,6 +50,18 @@ thread_local!(static GC_DROPPING: Cell<bool> = const { Cell::new(false) });
 // some thread is sweeping. A thread always observes its own increment, so its own sweep is never
 // missed.
 static THREADS_DROPPING: AtomicUsize = AtomicUsize::new(0);
+
+/// Counts the collections of every thread: a box is only ever freed by a collection, so a
+/// cache that keeps addresses of boxes has nothing to revalidate while this stands still.
+static COLLECTIONS: AtomicUsize = AtomicUsize::new(0);
+
+/// The number of collections that have run in the process, on any thread. A box cannot have
+/// been freed, nor its address reused, between two calls that return the same number.
+#[must_use]
+#[inline]
+pub fn collections() -> usize {
+    COLLECTIONS.load(Ordering::Relaxed)
+}
 thread_local!(static BOA_GC: RefCell<BoaGc> = RefCell::new( BoaGc {
     config: GcConfig::default(),
     runtime: GcRuntimeData::default(),
@@ -235,6 +247,7 @@ impl Collector {
     /// Run a collection on the full heap.
     fn collect(gc: &mut BoaGc) {
         gc.runtime.collections += 1;
+        COLLECTIONS.fetch_add(1, Ordering::Relaxed);
 
         Self::trace_non_roots(gc);
 
@@ -508,6 +521,7 @@ impl Collector {
 
     // Clean up the heap when BoaGc is dropped
     fn dump(gc: &mut BoaGc) {
+        COLLECTIONS.fetch_add(1, Ordering::Relaxed);
         // Weak maps have to be dropped first, since the process dereferences GcBoxes.
         // This can be done without initializing a dropguard since no GcBox's are being dropped.
         for node in mem::take(&mut gc.weak_maps) {

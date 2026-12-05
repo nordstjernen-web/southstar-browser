@@ -85,6 +85,10 @@ impl GetNameGlobal {
         (dst, index, ic_index): (RegisterOperand, IndexOperand, IndexOperand),
         context: &mut Context,
     ) -> JsResult<()> {
+        if let Some(result) = get_cached_global_data_property(index, ic_index, context) {
+            context.vm.set_register(dst.into(), result);
+            return Ok(());
+        }
         let mut binding_locator =
             context.vm.frame().code_block.bindings[usize::from(index)].clone();
         context.find_runtime_binding(&mut binding_locator)?;
@@ -105,6 +109,41 @@ impl GetNameGlobal {
 
 /// Reads the global object property a global binding names through the inline cache at
 /// `ic_index`, throwing a `ReferenceError` when it does not exist.
+/// The value of a global variable that is an own data property of the global object and whose
+/// slot the inline cache holds, when nothing can stand between the reference and the global
+/// object: no `with` or direct `eval` in scope and no global lexical declaration made after the
+/// code was compiled. Skips the copy of the binding locator and the scope search that
+/// [`GetNameGlobal`] otherwise performs on every read.
+fn get_cached_global_data_property(
+    index: IndexOperand,
+    ic_index: IndexOperand,
+    context: &Context,
+) -> Option<JsValue> {
+    let frame = context.vm.frame();
+    let locator = &frame.code_block.bindings[usize::from(index)];
+    if locator.scope() != BindingLocatorScope::GlobalObject {
+        return None;
+    }
+    let tip = frame
+        .environments
+        .current_declarative_ref(frame.realm.environment())?;
+    if tip.with() || tip.poisoned() {
+        return None;
+    }
+    if frame.realm.scope().num_bindings() > frame.code_block.global_lexical_count {
+        return None;
+    }
+    let ic = &frame.code_block.ic[usize::from(ic_index)];
+    let global = frame.realm.global_object().borrow();
+    let slot = ic.get(global.shape())?;
+    if slot.attributes.contains(SlotAttributes::PROTOTYPE)
+        || slot.attributes.is_accessor_descriptor()
+    {
+        return None;
+    }
+    Some(global.properties().storage[slot.index as usize].clone())
+}
+
 fn get_global_object_binding(
     binding_locator: &BindingLocator,
     ic_index: IndexOperand,

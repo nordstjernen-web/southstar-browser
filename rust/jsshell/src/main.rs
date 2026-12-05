@@ -13,12 +13,16 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
-use southstar_js_engine::{Engine, PromiseState, engine_version};
+use southstar_js_engine::{Engine, PromiseState, RuntimeOptions, engine_version};
 
 const USAGE: &str = "usage:
   southstar-jsshell --version
   southstar-jsshell run [--module] [--temporal] FILE...
   southstar-jsshell test262 --root DIR [--jobs N] [--timeout-ms N] [--results FILE.jsonl] [--staging] [FILTER...]";
+
+fn never_interrupt(_opaque: *mut core::ffi::c_void) -> bool {
+    false
+}
 
 fn run_files(files: &[String], module: bool, temporal: bool) -> ExitCode {
     let root = files
@@ -26,7 +30,11 @@ fn run_files(files: &[String], module: bool, temporal: bool) -> ExitCode {
         .and_then(|f| Path::new(f).parent())
         .unwrap_or(Path::new("."))
         .to_path_buf();
-    let mut engine = Engine::new(&root);
+    let options = RuntimeOptions {
+        interrupt: Some(never_interrupt),
+        ..RuntimeOptions::default()
+    };
+    let mut engine = Engine::with_options(&root, &options);
     engine.enter(|scope| {
         if let Err(error) = host::install(scope) {
             let (name, message) = host::describe(scope, &error);

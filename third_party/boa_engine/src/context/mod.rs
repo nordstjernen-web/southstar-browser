@@ -133,6 +133,9 @@ pub struct Context {
 
     pub(crate) regexp_cache: crate::builtins::regexp::MatcherCache,
 
+    /// The long string a regular expression searched last.
+    pub(crate) regexp_subject: std::cell::RefCell<Option<crate::builtins::regexp::SubjectCache>>,
+
     data: HostDefined<dyn Any>,
 }
 
@@ -1337,6 +1340,7 @@ impl ContextBuilder {
             root_shape,
             parser_identifier: 0,
             regexp_cache: crate::builtins::regexp::MatcherCache::default(),
+            regexp_subject: std::cell::RefCell::new(None),
             can_block: self.can_block,
             data: HostDefined::default(),
         };

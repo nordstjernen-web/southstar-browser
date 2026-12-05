@@ -18,7 +18,8 @@ use crate::{
     object::{
         CONSTRUCTOR, IndexedProperties, JsObject, internal_methods::get_prototype_from_constructor,
     },
-    property::Attribute,
+    native_function::{NativeFunctionObject, NativeFunctionPointer},
+    property::{Attribute, CompletePropertyDescriptor, PropertyKey},
     realm::Realm,
     string::{CodePoint, CommonJsStringBuilder, JsStrVariant, StaticJsStrings},
     symbol::JsSymbol,
@@ -74,6 +75,44 @@ impl MatcherCache {
             self.matchers.clear();
         }
         self.matchers.insert((pattern, flags.bits()), matcher);
+    }
+}
+
+/// What the last search of a long Latin-1 string found out about it, so that searching the same
+/// string match after match (`replace` and `matchAll` with a global regular expression, `split`)
+/// examines it once rather than once per match.
+#[derive(Debug)]
+pub(crate) struct SubjectCache {
+    string: JsString,
+    /// The string as UCS-2 code units, or `None` when it is ASCII and is searched as it is.
+    wide: Option<Rc<[u16]>>,
+}
+
+impl SubjectCache {
+    /// Shorter strings are examined on every search, which costs less than keeping them here.
+    const SHORTEST: usize = 256;
+
+    /// The UCS-2 form of the Latin-1 string `input`, whose code units are `bytes`, or `None`
+    /// if it is ASCII.
+    fn wide(input: &JsString, bytes: &[u8], context: &Context) -> Option<Rc<[u16]>> {
+        let widen = || {
+            (!bytes.is_ascii()).then(|| bytes.iter().copied().map(u16::from).collect::<Rc<[u16]>>())
+        };
+        if bytes.len() < Self::SHORTEST {
+            return widen();
+        }
+        let mut cache = context.regexp_subject.borrow_mut();
+        if let Some(entry) = cache.as_ref()
+            && entry.string.ptr_eq(input)
+        {
+            return entry.wide.clone();
+        }
+        let wide = widen();
+        *cache = Some(Self {
+            string: input.clone(),
+            wide: wide.clone(),
+        });
+        wide
     }
 }
 
@@ -1314,6 +1353,215 @@ impl RegExp {
         Self::abstract_builtin_exec(this, &input, context)
     }
 
+    /// The leftmost match of `rx` in `input` that starts at the code unit `start` or later,
+    /// found by the matcher that suits how `input` is stored.
+    fn find_from(
+        rx: &RegExp,
+        input: &JsString,
+        start: usize,
+        context: &Context,
+    ) -> JsResult<Option<regress::Match>> {
+        let matcher = &rx.matcher;
+        let full_unicode = rx.original_flags.contains(b'u') || rx.original_flags.contains(b'v');
+        let interrupt = context
+            .vm
+            .interrupt_handler
+            .as_ref()
+            .map(|handler| handler.0.clone());
+        let r: Result<Option<regress::Match>, regress::Interrupted> =
+            match (full_unicode, input.as_str().variant(), interrupt) {
+                (_, JsStrVariant::Latin1(bytes), interrupt) => {
+                    if let Some(wide) = SubjectCache::wide(input, bytes, context) {
+                        // NOTE: regress does not support latin1 encoding. We can use the faster
+                        // ucs2 variant since there will never be two byte unicode.
+                        match interrupt {
+                            Some(interrupt) => {
+                                matcher.find_from_ucs2_interruptible(&wide, start, interrupt)
+                            }
+                            None => Ok(matcher.find_from_ucs2(&wide, start).next()),
+                        }
+                    } else {
+                        // ASCII text is its own UTF-8 encoding, with one byte per code unit, so the
+                        // UTF-8 matcher sees the same characters at the same indices without a copy.
+                        // SAFETY: `SubjectCache::wide` returns `None` only for bytes that are all
+                        // ASCII, which are valid UTF-8; a cached answer belongs to this same
+                        // immutable string allocation, which the cache keeps alive.
+                        let text = unsafe { std::str::from_utf8_unchecked(bytes) };
+                        match interrupt {
+                            Some(interrupt) => {
+                                matcher.find_from_interruptible(text, start, interrupt)
+                            }
+                            None => Ok(matcher.find_from(text, start).next()),
+                        }
+                    }
+                }
+                (true, JsStrVariant::Utf16(input), Some(interrupt)) => {
+                    matcher.find_from_utf16_interruptible(input, start, interrupt)
+                }
+                (true, JsStrVariant::Utf16(input), None) => {
+                    Ok(matcher.find_from_utf16(input, start).next())
+                }
+                (false, JsStrVariant::Utf16(input), Some(interrupt)) => {
+                    matcher.find_from_ucs2_interruptible(input, start, interrupt)
+                }
+                (false, JsStrVariant::Utf16(input), None) => {
+                    Ok(matcher.find_from_ucs2(input, start).next())
+                }
+            };
+        // A search the embedder's interrupt handler stopped ends the script, as a loop does.
+        Ok(r.map_err(|regress::Interrupted| RuntimeLimitError::Interrupted)?)
+    }
+
+    /// Whether `function` is the built-in function made from `builtin`.
+    fn is_builtin(function: &JsObject, builtin: NativeFunctionPointer) -> bool {
+        function
+            .downcast_ref::<NativeFunctionObject>()
+            .is_some_and(|function| function.f.is_fn_ptr(builtin))
+    }
+
+    /// Whether the own property `key` of `object` is a data property holding `builtin`.
+    fn has_builtin_method(
+        object: &JsObject,
+        key: PropertyKey,
+        builtin: NativeFunctionPointer,
+    ) -> bool {
+        matches!(
+            object.borrow().properties().get(&key),
+            Some(CompletePropertyDescriptor::Data { value, .. })
+                if value.as_object().is_some_and(|value| Self::is_builtin(&value, builtin))
+        )
+    }
+
+    /// Whether the own property `key` of `object` is an accessor whose getter is `builtin`.
+    fn has_builtin_getter(
+        object: &JsObject,
+        key: PropertyKey,
+        builtin: NativeFunctionPointer,
+    ) -> bool {
+        matches!(
+            object.borrow().properties().get(&key),
+            Some(CompletePropertyDescriptor::Accessor { get: Some(get), .. })
+                if Self::is_builtin(&get, builtin)
+        )
+    }
+
+    /// The record of `rx` when `RegExp.prototype[@@split]` on it can observe nothing but the
+    /// built-ins: `rx` is a `RegExp` of the current realm with no own property besides
+    /// `lastIndex`, its prototype is `%RegExp.prototype%`, and `exec`, `flags`, the flag
+    /// getters, `constructor` and `RegExp[@@species]` are the ones the realm started with.
+    fn unmodified_for_split(rx: &JsObject, context: &Context) -> Option<RegExp> {
+        let record = rx.downcast_ref::<RegExp>()?.clone();
+        if record.realm_id != context.realm().id() || !record.legacy_features {
+            return None;
+        }
+        let standard = context.intrinsics().constructors().regexp();
+        let prototype = standard.prototype();
+        let constructor = standard.constructor();
+        {
+            let object = rx.borrow();
+            if object.properties().storage.len() != 1
+                || !object.properties().indexed_properties.is_empty()
+                || !object
+                    .prototype()
+                    .is_some_and(|own| JsObject::equals(&own, &prototype))
+            {
+                return None;
+            }
+        }
+        let getters: [(JsString, NativeFunctionPointer); 9] = [
+            (js_string!("flags"), Self::get_flags),
+            (js_string!("hasIndices"), Self::get_has_indices),
+            (js_string!("global"), Self::get_global),
+            (js_string!("ignoreCase"), Self::get_ignore_case),
+            (js_string!("multiline"), Self::get_multiline),
+            (js_string!("dotAll"), Self::get_dot_all),
+            (js_string!("unicode"), Self::get_unicode),
+            (js_string!("unicodeSets"), Self::get_unicode_sets),
+            (js_string!("sticky"), Self::get_sticky),
+        ];
+        let unmodified = Self::has_builtin_method(&prototype, js_string!("exec").into(), Self::exec)
+            && getters
+                .into_iter()
+                .all(|(name, getter)| Self::has_builtin_getter(&prototype, name.into(), getter))
+            && matches!(
+                prototype.borrow().properties().get(&CONSTRUCTOR.into()),
+                Some(CompletePropertyDescriptor::Data { value, .. })
+                    if value.as_object().is_some_and(|value| JsObject::equals(&value, &constructor))
+            )
+            && Self::has_builtin_getter(&constructor, JsSymbol::species().into(), Self::get_species);
+        unmodified.then_some(record)
+    }
+
+    /// `RegExp.prototype[@@split]` for a regular expression [`Self::unmodified_for_split`]
+    /// accepts and a limit whose conversion runs no code. The specification searches with a
+    /// sticky copy of the regular expression at every index of the string in turn; since the
+    /// copy and its `exec` cannot be observed, the matcher looks for the next match from each
+    /// index instead, and its captures go to the result without an `exec` result array.
+    fn split_unmodified(
+        rx: &JsObject,
+        input: &JsString,
+        limit: &JsValue,
+        context: &mut Context,
+    ) -> JsResult<Option<JsValue>> {
+        let limit = if limit.is_undefined() {
+            u32::MAX
+        } else if limit.is_number() {
+            limit.to_u32(context)?
+        } else {
+            return Ok(None);
+        };
+        let Some(record) = Self::unmodified_for_split(rx, context) else {
+            return Ok(None);
+        };
+        let unicode = record.original_flags.contains(b'u');
+        let size = input.len();
+        let mut parts: Vec<JsValue> = Vec::new();
+        if limit == 0 {
+            return Ok(Some(Array::create_array_from_list(parts, context).into()));
+        }
+
+        let mut p = 0;
+        let mut q = 0;
+        while q < size || size == 0 {
+            let Some(found) = Self::find_from(&record, input, q, context)? else {
+                break;
+            };
+            let start = found.start();
+            if size == 0 && start != 0 {
+                break;
+            }
+            let end = found.end().min(size);
+            #[cfg(feature = "annex-b")]
+            Self::update_legacy_statics(&record, input, start, found.end(), &found, context);
+            if size == 0 {
+                return Ok(Some(Array::create_array_from_list(parts, context).into()));
+            }
+            if start >= size {
+                break;
+            }
+            if end == p {
+                q = advance_string_index(input, start as u64, unicode) as usize;
+                continue;
+            }
+            parts.push(input.get_expect(p..start).into());
+            if parts.len() as u64 == u64::from(limit) {
+                return Ok(Some(Array::create_array_from_list(parts, context).into()));
+            }
+            p = end;
+            for capture in &found.captures {
+                parts.push(capture.clone().map_or_else(JsValue::undefined, |range| {
+                    input.get_expect(range).into()
+                }));
+                if parts.len() as u64 == u64::from(limit) {
+                    return Ok(Some(Array::create_array_from_list(parts, context).into()));
+                }
+            }
+            q = p;
+        }
+        parts.push(input.get_expect(p..size).into());
+        Ok(Some(Array::create_array_from_list(parts, context).into()))
+    }
+
     /// `22.2.7.2 RegExpBuiltinExec ( R, S )`
     ///
     /// More information:
@@ -1358,10 +1606,8 @@ impl RegExp {
         }
 
         // 8. Let matcher be R.[[RegExpMatcher]].
-        let matcher = &rx.matcher;
-
         // 9. If flags contains "u" or flags contains "v", let fullUnicode be true; else let fullUnicode be false.
-        let full_unicode = flags.contains(b'u') || flags.contains(b'v');
+        // NOTE: `Self::find_from` takes both from `rx`.
 
         // NOTE: The following steps are take care of by regress:
         //
@@ -1384,56 +1630,7 @@ impl RegExp {
 
         // 13.b. Let inputIndex be the index into input of the character that was obtained from element lastIndex of S.
         // 13.c. Let r be matcher(input, inputIndex).
-        let start = last_index as usize;
-        let interrupt = context
-            .vm
-            .interrupt_handler
-            .as_ref()
-            .map(|handler| handler.0.clone());
-        let r: Result<Option<regress::Match>, regress::Interrupted> =
-            match (full_unicode, input.as_str().variant(), interrupt) {
-                (_, JsStrVariant::Latin1(bytes), interrupt) => {
-                    if let Some(text) = bytes
-                        .is_ascii()
-                        .then(|| std::str::from_utf8(bytes).ok())
-                        .flatten()
-                    {
-                        // ASCII text is its own UTF-8 encoding, with one byte per code unit, so the
-                        // UTF-8 matcher sees the same characters at the same indices without a copy.
-                        match interrupt {
-                            Some(interrupt) => {
-                                matcher.find_from_interruptible(text, start, interrupt)
-                            }
-                            None => Ok(matcher.find_from(text, start).next()),
-                        }
-                    } else {
-                        // NOTE: regress does not support latin1 encoding.
-                        let input = input.to_vec();
-
-                        // NOTE: We can use the faster ucs2 variant since there will never be two byte unicode.
-                        match interrupt {
-                            Some(interrupt) => {
-                                matcher.find_from_ucs2_interruptible(&input, start, interrupt)
-                            }
-                            None => Ok(matcher.find_from_ucs2(&input, start).next()),
-                        }
-                    }
-                }
-                (true, JsStrVariant::Utf16(input), Some(interrupt)) => {
-                    matcher.find_from_utf16_interruptible(input, start, interrupt)
-                }
-                (true, JsStrVariant::Utf16(input), None) => {
-                    Ok(matcher.find_from_utf16(input, start).next())
-                }
-                (false, JsStrVariant::Utf16(input), Some(interrupt)) => {
-                    matcher.find_from_ucs2_interruptible(input, start, interrupt)
-                }
-                (false, JsStrVariant::Utf16(input), None) => {
-                    Ok(matcher.find_from_ucs2(input, start).next())
-                }
-            };
-        // A search the embedder's interrupt handler stopped ends the script, as a loop does.
-        let r = r.map_err(|regress::Interrupted| RuntimeLimitError::Interrupted)?;
+        let r = Self::find_from(&rx, input, last_index as usize, context)?;
 
         let Some(match_value) = r else {
             // d. If r is failure, then
@@ -2188,6 +2385,12 @@ impl RegExp {
 
         // 3. Let S be ? ToString(string).
         let arg_str = args.get_or_undefined(0).to_string(context)?;
+
+        if let Some(result) =
+            Self::split_unmodified(&rx, &arg_str, args.get_or_undefined(1), context)?
+        {
+            return Ok(result);
+        }
 
         // 4. Let C be ? SpeciesConstructor(rx, %RegExp%).
         let constructor = rx.species_constructor(StandardConstructors::regexp, context)?;
