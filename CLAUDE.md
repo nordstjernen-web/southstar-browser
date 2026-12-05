@@ -228,7 +228,7 @@ cargo xtask build
 the system libraries' version floors, detects the optional ones through
 pkg-config and builds with the matching cargo features (`cargo xtask
 features` prints them). Options: `--debug`,
-`--overflow-checks`, `--pgo`, `--audio`/`--avif`/`--pdfjs`/`--webgpu auto|enabled|disabled`,
+`--overflow-checks`, `--audio`/`--avif`/`--pdfjs`/`--pgo`/`--webgpu auto|enabled|disabled`,
 `--wgpu-native-root DIR`, `--no-wasm`, `--no-rust-shaper`, `--build-date`
 and `--target-dir`. `cargo xtask run [options] [-- browser arguments]`
 builds and starts the browser; `cargo xtask install --prefix P [--destdir
@@ -577,7 +577,7 @@ turns the overflow checks on in a release build too (CI does).
 There is one release build: fat LTO, one codegen unit, into
 `target/release/`. Releases, packages and local testing all use it.
 
-`cargo xtask build --pgo` adds profile-guided optimization to it: xtask
+`cargo xtask build --pgo enabled` adds profile-guided optimization to it: xtask
 builds an instrumented `southstar-jsshell` into `target/pgo/` (with the
 browser's packages and features, so the crates get the same symbol names;
 a shell built alone trains a profile the browser build cannot use), runs
@@ -587,6 +587,13 @@ must match rustc's LLVM) and passes it to the build as `-Cprofile-use`.
 Only the JavaScript engine is trained: JavaScript in a page runs 15% to
 30% faster, and code the shell does not contain is compiled as before. Extend the
 workload with general JavaScript, never with a benchmark's own code.
+`--pgo` is `disabled` by default. `--pgo auto` builds without the profile,
+and says so, when `llvm-profdata` is missing or is not rustc's LLVM version;
+the packaging scripts and recipes pass it (`NS_PGO=enabled|disabled`
+overrides it in the `pack-*.sh` scripts), so releases are profile-guided
+wherever the tool is installed. The profile in `target/pgo/` is named after
+its contents and reused until the engine or the workload changes, so `cargo
+xtask install` after a build does not train or compile again.
 
 Optionally use the `lld` linker for faster final links
 (`RUSTFLAGS=-Clink-arg=-fuse-ld=lld cargo xtask build`). Not required.

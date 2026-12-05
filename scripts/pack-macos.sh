@@ -45,7 +45,7 @@ OPENSSL_PC="$(brew --prefix openssl@3 2>/dev/null)/lib/pkgconfig"
 [ -d "$OPENSSL_PC" ] && export PKG_CONFIG_PATH="$OPENSSL_PC:${PKG_CONFIG_PATH:-}"
 
 if [ -z "${NS_SKIP_BUILD:-}" ]; then
-    (cd "$ROOT" && cargo xtask build ${NS_XTASK_ARGS:-})
+    (cd "$ROOT" && cargo xtask build --pgo "${NS_PGO:-auto}" ${NS_XTASK_ARGS:-})
 fi
 strip "$BUILT_DIR"/southstar "$BUILT_DIR"/southstar-renderer 2>/dev/null || true
 
