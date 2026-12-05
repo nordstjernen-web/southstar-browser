@@ -4,8 +4,8 @@ Southstar's JavaScript engine is [Boa](https://github.com/boa-dev/boa).
 Six of its crates are forked into `third_party/`. They began as copies of the
 **0.22.0** release from crates.io and, since November 2026, follow Boa's
 `main` branch: commit
-[`bea404d1`](https://github.com/boa-dev/boa/commit/bea404d173bf74a64b7c7ae39b1bc2da639abeee)
-(2026-11-10, 62 commits past 0.22.0) is merged in. The forks are published to
+[`2d8a534c`](https://github.com/boa-dev/boa/commit/2d8a534c683d386144d202e88e642c7e09382e01)
+(2026-11-24, 65 commits past 0.22.0) is merged in. The forks are published to
 crates.io as `southstar-boa-*` packages at Southstar's version, and keep their
 library names, so `rust/js-engine` depends on `boa_engine = { package =
 "southstar-boa-engine", … }` and the code is unchanged. Each fork records the
@@ -23,7 +23,7 @@ checksums:
 | `boa_interner` | `317c631e791f5cb7d0017e43c0a758b0eaffd40c34c4c360e2a6be7752b78cd1` |
 | `boa_string` | `30bf86c2bcff5bf2547acbfc516c5d3108ca527cb131511d749bf6fbef762c0e` |
 
-Boa's `main` requires Rust 1.95; Southstar requires 1.100.
+Boa's `main` requires Rust 1.100, as Southstar does.
 
 `boa_engine` carries a small set of embedder hooks; the parser and the AST
 were forked for syntax that 0.22 does not parse, `boa_gc` for the cost of
@@ -50,8 +50,8 @@ commit from GitHub and diffs `src/` (upstream's manifests inherit from its
 workspace, so `Cargo.toml` is left out); otherwise it downloads the release
 the fork names, checks it against the crates.io index checksum and diffs
 `src/` and `Cargo.toml` (`--crate boa_parser` limits it to one crate,
-`--version 0.22.0` compares with a release instead). Against `bea404d1` the
-difference is 15,243 added and 3,939 removed lines in 184 files.
+`--version 0.22.0` compares with a release instead). Against `2d8a534c` the
+difference is 15,811 added and 4,154 removed lines in 195 files.
 
 ## Taking a newer Boa
 
@@ -77,6 +77,22 @@ quarter slower on Speedometer). test262
 (tc39/test262 of 2026-11-14) passes 52,249 of 52,308 tests both before and
 after the merge, with the same 59 failures, all in tests newer than the
 October count.
+
+The update to `2d8a534c` (2026-11-24) took three more commits the same way,
+with `bea404d1` as the base: 73 of the 77 changed files merged without a
+conflict. Upstream's `require_internal_slot` refactoring wraps the data of
+`Map`, `Set`, `WeakMap`, `WeakSet` and `WeakRef` objects in newtypes; the fork
+takes it for `Map` and `Set` and keeps its own `WeakTable` and `WeakRefTarget`
+for the weak collections, whose symbol keys upstream's types cannot hold, so
+`builtins/weak/weak_ref.rs`, `builtins/weak_map/mod.rs`,
+`builtins/weak_set/mod.rs`, `object/builtins/jsweakmap.rs` and
+`object/builtins/jsweakset.rs` stay as they were. Upstream's change to
+`builtin_uint8.rs` does not apply, the fork having dropped that file.
+`Map.groupBy` still created its result from a bare `OrderedMap` in upstream's
+commit, so every `Map` method rejected it; the fork wraps it in `Map`. The
+`tap` dependency went with upstream's. test262 (tc39/test262 `b0f0d097` of
+2026-12-04, staging included) passes 53,795 of 53,828 tests both before and
+after.
 
 ## What the fork adds
 

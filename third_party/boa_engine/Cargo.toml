@@ -363,9 +363,6 @@ optional = true
 [dependencies.tag_ptr]
 version = "~0.1.0"
 
-[dependencies.tap]
-version = "1.0.1"
-
 [dependencies.temporal_rs]
 version = "0.2.6"
 features = ["float64_representable_durations"]
@@ -422,4 +419,4 @@ optional = true
 
 [package.metadata.southstar]
 upstream-version = "0.22.0"
-upstream-commit = "bea404d173bf74a64b7c7ae39b1bc2da639abeee"
+upstream-commit = "2d8a534c683d386144d202e88e642c7e09382e01"
