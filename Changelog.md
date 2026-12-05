@@ -3,6 +3,8 @@ Changelog:
 
 Southstar Browser 1.0.12-dev:
 ======
+* PDF: pdf.js is updated from 6.4.299 to 6.5.438 (`southstar-pdfjs` 6.5.438
+  on crates.io, generated from npm's pdfjs-dist by `scripts/update-pdfjs.py`).
 * Dependencies updated to their newest compatible releases: rustls 0.23.48,
   brotli-decompressor 6.4.2, rustc-hash 2.1.4, cc 1.13.0 and find-msvc-tools
   0.1.17. ICU4X stays at 2.3, as boa_icu_provider 0.22 still requires it.
