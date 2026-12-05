@@ -3,6 +3,9 @@ Changelog:
 
 Southstar Browser 1.0.12-dev:
 ======
+* Dependencies updated to their newest compatible releases: rustls 0.23.48,
+  brotli-decompressor 6.4.2, rustc-hash 2.1.4, cc 1.13.0 and find-msvc-tools
+  0.1.17. ICU4X stays at 2.3, as boa_icu_provider 0.22 still requires it.
 * JavaScript: constructors, `apply` and literals are faster, from a second
   profile of the engine. Adding a property goes through the inline cache:
   `this.x = v` in a constructor and the properties of a small object literal
