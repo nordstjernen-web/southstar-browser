@@ -36,7 +36,7 @@ depends=(
   zlib
   zstd
 )
-makedepends=(cargo)
+makedepends=(cargo llvm)
 optdepends=(
   'hunspell: spell checking'
   'hunspell-en_us: English dictionary for spell checking'
@@ -49,6 +49,7 @@ _xtask_args=(
   --webgpu disabled
   --avif enabled
   --audio enabled
+  --pgo auto
   --build-date "$(date -u -d "@${SOURCE_DATE_EPOCH:-$(date +%s)}" +%F)"
 )
 

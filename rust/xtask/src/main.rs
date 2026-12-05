@@ -16,7 +16,7 @@ use std::process::{Command as Process, ExitCode};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use detect::Configuration;
-use options::{Command, Options};
+use options::{Command, Options, Toggle};
 
 const CAPI_FEATURES: [&str; 12] = [
     "libav",
@@ -198,16 +198,28 @@ fn cargo_command(
     command
 }
 
+fn uses_pgo(options: &Options) -> Result<bool, String> {
+    match (options.pgo, options.debug) {
+        (Toggle::Disabled, _) | (Toggle::Auto, true) => Ok(false),
+        (Toggle::Enabled, true) => Err("--pgo enabled needs a release build".to_owned()),
+        (wanted, false) => match pgo::unavailable() {
+            None => Ok(true),
+            Some(reason) if wanted == Toggle::Enabled => Err(format!("--pgo enabled: {reason}")),
+            Some(reason) => {
+                eprintln!("southstar: building without profile-guided optimization: {reason}");
+                Ok(false)
+            }
+        },
+    }
+}
+
 fn cargo_build(
     options: &Options,
     configuration: &Configuration,
     root: &Path,
 ) -> Result<(), String> {
     let target = target_dir(options, root);
-    let mut command = if options.pgo {
-        if options.debug {
-            return Err("--pgo needs a release build".to_owned());
-        }
+    let mut command = if uses_pgo(options)? {
         let packages = [PACKAGES[0], PACKAGES[1], pgo::SHELL];
         let work = pgo::work_dir(&target)?;
         let instrumented = cargo_command(options, configuration, root, &packages, &work);

@@ -21,17 +21,24 @@ Southstar Browser 1.0.12-dev:
   56 ms to 23 ms. `str.split(/regex/)` also searches with the compiled
   matcher directly instead of constructing a copy of the regular expression
   and calling `exec` at every index.
-* Build: `cargo xtask build --pgo` builds with profile-guided optimization.
-  It first builds an instrumented `southstar-jsshell` from the browser's own
-  dependency graph, runs `scripts/pgo/workload.js` on it and gives the
-  profile to the release build (it needs `llvm-profdata`). JavaScript in a
-  page then runs 15% to 30% faster on object, array, closure and string
-  loops; in the shell Octane rises by 10% to 39% (Richards 401 to 522,
-  Typescript 5137 to 6702). It is opt-in: the default build is unchanged.
-  Building for a newer CPU (`x86-64-v2`, `-v3`) was measured too and changes
-  nothing, so the build stays generic. `southstar-jsshell run` now polls an
-  interrupt handler as pages do, so the shell measures and trains the paths
-  the browser runs.
+* Build: release packages are built with profile-guided optimization.
+  `cargo xtask build --pgo enabled` first builds an instrumented
+  `southstar-jsshell` from the browser's own dependency graph, runs
+  `scripts/pgo/workload.js` on it and gives the profile to the release build.
+  JavaScript in a page then runs 15% to 30% faster on object, array, closure
+  and string loops; in the shell Octane rises by 10% to 39% (Richards 401 to
+  522, Typescript 5137 to 6702). `--pgo` takes `auto|enabled|disabled` and is
+  `disabled` by default, so a plain `cargo xtask build` is unchanged. The
+  `pack-*.sh` scripts, the Arch `PKGBUILD` and the RPM spec pass `--pgo
+  auto`, which builds without the profile, with a message, when
+  `llvm-profdata` is missing or is not rustc's LLVM version
+  (`NS_PGO=enabled|disabled` overrides it in the scripts). The profile is
+  reused until the engine or the workload changes, so `cargo xtask install`
+  after a build does not train again. The Linux workflow has a manual `pgo`
+  input. Building for a newer CPU (`x86-64-v2`, `-v3`) was measured too and
+  changes nothing, so the build stays generic. `southstar-jsshell run` now
+  polls an interrupt handler as pages do, so the shell measures and trains
+  the paths the browser runs.
 * JavaScript: the Boa fork follows Boa's `main` branch up to commit 2d8a534c
   of 2026-11-24, three commits past the last update. Nothing changes for
   pages: upstream reworked how built-in methods check their receiver and

@@ -154,7 +154,10 @@ Run it from the UCRT64 shell:
 ./scripts/pack-windows.sh
 ```
 
-The script builds a fat-LTO release with `cargo xtask build`.
+The script builds a fat-LTO release with `cargo xtask build --pgo auto`:
+profile-guided when `llvm-profdata` (MSYS2 `mingw-w64-ucrt-x86_64-llvm-tools`,
+the same LLVM as its rustc) is installed, a plain build otherwise.
+`NS_PGO=enabled` makes a missing tool an error; `NS_PGO=disabled` skips it.
 
 Typical output: 77 DLLs, ~86 MB. The bundle is portable — extract
 the whole `southstar-win64` folder to another Windows box and

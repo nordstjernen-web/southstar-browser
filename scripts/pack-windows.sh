@@ -3,7 +3,9 @@
 # MSYS2 DLLs and GTK runtime data under app/ so it runs outside MSYS2.
 #
 # Builds the release profile with `cargo xtask build` (extra options in
-# $NS_XTASK_ARGS) and packs the binaries from $BUILT_DIR.
+# $NS_XTASK_ARGS) and packs the binaries from $BUILT_DIR. The build is
+# profile-guided when llvm-profdata matching rustc's LLVM is installed
+# (NS_PGO=enabled requires it, NS_PGO=disabled skips it).
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -15,9 +17,9 @@ RENDERER_SRC=$BUILT_DIR/southstar-renderer.exe
 LAUNCHER_SRC=$BUILT_DIR/southstar-launcher.exe
 AUDIO_SRC=$BUILT_DIR/southstar-audio.exe
 BROWSER_EXE=southstar-ui.exe
-XTASK_ARGS=()
+XTASK_ARGS=(--pgo "${NS_PGO:-auto}")
 if [ -n "${NS_XTASK_ARGS:-}" ]; then
-    XTASK_ARGS=($NS_XTASK_ARGS)
+    XTASK_ARGS+=($NS_XTASK_ARGS)
 fi
 
 resolve_mingw_prefix() {

@@ -51,6 +51,7 @@ BuildRequires:  gcc
 BuildRequires:  pkgconf-pkg-config
 BuildRequires:  cargo >= 1.100
 BuildRequires:  rust >= 1.100
+BuildRequires:  llvm
 BuildRequires:  pkgconfig(gtk4)
 BuildRequires:  pkgconfig(epoxy)
 BuildRequires:  pkgconfig(libcrypto)
@@ -85,11 +86,11 @@ engine is used. SVG images are rendered in-engine.
 
 %build
 # A rebuild has no network: the crates are vendored in the tarball.
-cargo xtask build --webgpu disabled
+cargo xtask build --webgpu disabled --pgo auto
 
 %install
 rm -rf %{buildroot}
-cargo xtask install --webgpu disabled --prefix %{_prefix} --destdir %{buildroot}
+cargo xtask install --webgpu disabled --pgo auto --prefix %{_prefix} --destdir %{buildroot}
 rm %{buildroot}%{_bindir}/internet-browser-southstar
 
 # The browser statically compiles the engine; the embedding shared library

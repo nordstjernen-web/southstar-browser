@@ -71,7 +71,7 @@ fetch_tool "$RUNTIME" \
     "$RUNTIME_SHA256"
 
 rm -rf "$APPDIR"
-(cd "$ROOT" && cargo xtask install --prefix /usr --destdir "$APPDIR" ${NS_XTASK_ARGS:-})
+(cd "$ROOT" && cargo xtask install --pgo "${NS_PGO:-auto}" --prefix /usr --destdir "$APPDIR" ${NS_XTASK_ARGS:-})
 strip "$APPDIR"/usr/bin/southstar* 2>/dev/null || true
 
 rm -rf "$APPDIR/usr/include" "$APPDIR/usr/lib" "$APPDIR/usr/lib64" \
