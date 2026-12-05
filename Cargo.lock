@@ -3418,9 +3418,9 @@ dependencies = [
 
 [[package]]
 name = "southstar-pdfjs"
-version = "6.4.299"
+version = "6.5.438"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c3fa1080b784cbe463a4bceb63b6ffe8e4849e4b4255e6684313e6a88d67d581"
+checksum = "cfbc3f873968b7bcf179368cbed8933662f312ded5772ebb50f410824e1cb0af"
 
 [[package]]
 name = "southstar-plmpeg"
