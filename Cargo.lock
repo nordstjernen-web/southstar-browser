@@ -1502,7 +1502,6 @@ dependencies = [
  "static_assertions",
  "sys-locale",
  "tag_ptr",
- "tap",
  "temporal_rs",
  "thin-vec",
  "thiserror",
@@ -3841,12 +3840,6 @@ name = "tag_ptr"
 version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c0e973b34477b7823833469eb0f5a3a60370fef7a453e02d751b59180d0a5a05"
-
-[[package]]
-name = "tap"
-version = "1.0.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "55937e1799185b12863d447f42597ed69d9928686b8d88a1df17376a097d8369"
 
 [[package]]
 name = "temporal_rs"

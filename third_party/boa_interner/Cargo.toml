@@ -178,4 +178,4 @@ private_intra_doc_links = "warn"
 
 [package.metadata.southstar]
 upstream-version = "0.22.0"
-upstream-commit = "bea404d173bf74a64b7c7ae39b1bc2da639abeee"
+upstream-commit = "2d8a534c683d386144d202e88e642c7e09382e01"

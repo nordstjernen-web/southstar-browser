@@ -3,6 +3,11 @@ Changelog:
 
 Southstar Browser 1.0.12-dev:
 ======
+* JavaScript: the Boa fork follows Boa's `main` branch up to commit 2d8a534c
+  of 2026-11-24, three commits past the last update. Nothing changes for
+  pages: upstream reworked how built-in methods check their receiver and
+  dropped the `tap` dependency. test262 passes the same 53,795 of 53,828
+  tests as before.
 * Dependencies updated to their newest compatible releases, among them
   rustls 0.23.47, wasmi 2.0.5, brotli-decompressor 6.4.1, image-webp 0.2.5
   and arrayvec 0.7.9. ICU4X stays at 2.3: boa_icu_provider 0.22, its
