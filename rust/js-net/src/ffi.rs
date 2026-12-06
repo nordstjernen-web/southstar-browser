@@ -795,12 +795,6 @@ impl Response {
         }
     }
 
-    pub fn set_cors_allow_origin(&mut self, value: &[u8]) {
-        if let Some(r) = self.0.as_mut() {
-            r.set_cors_allow_origin(value);
-        }
-    }
-
     pub fn set_raw_headers(&mut self, value: &[u8]) {
         if let Some(r) = self.0.as_mut() {
             r.set_raw_headers(value);

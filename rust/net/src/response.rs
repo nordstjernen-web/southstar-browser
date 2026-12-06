@@ -157,10 +157,6 @@ impl Response {
         self.error = Some(cstr(message));
     }
 
-    pub fn set_cors_allow_origin(&mut self, value: &[u8]) {
-        self.cors_allow_origin = Some(cstr(value));
-    }
-
     pub fn set_raw_headers(&mut self, value: &[u8]) {
         self.raw_headers = Some(cstr(value));
     }

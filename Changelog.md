@@ -3,6 +3,11 @@ Changelog:
 
 Southstar Browser 1.0.13-dev:
 ======
+* Security: a service worker answers a `fetch` only for a document of its
+  own origin, and its answer no longer carries an invented
+  `Access-Control-Allow-Origin: *`. A frame of another origin in the same
+  page had its requests to the worker's scope answered by the worker and
+  could read the answers.
 * Security: a request with no top-level URL no longer reads `file:` URLs.
   Only a request from a `file:` page and a navigation the browser itself
   starts (the address bar, the command line) may, so a page script that runs

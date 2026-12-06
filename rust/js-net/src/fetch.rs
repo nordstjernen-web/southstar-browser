@@ -489,7 +489,8 @@ pub(crate) fn fetch(scope: &mut Scope<'_>, this: &Value, args: &[Value]) -> JsRe
         headers: extras.iter().map(|h| cstring(h)).collect::<Vec<CString>>(),
         credentials,
     };
-    if let Some(worker) = js.service_worker_for(&send_url) {
+    let same_origin = ffi::url_same_origin(top.as_deref(), Some(&send_url));
+    if same_origin && let Some(worker) = js.service_worker_for(&send_url) {
         worker.post_fetch(id, &request);
         let fallback = Request {
             top: Some(cstring(partition.as_deref().unwrap_or_default())),
@@ -819,7 +820,6 @@ pub(crate) fn service_worker_result(js: Js, id: u32, result: SwOutcome<'_>) {
                     .as_deref()
                     .unwrap_or(b"text/plain;charset=UTF-8"),
             );
-            resp.set_cors_allow_origin(b"*");
             if let Some(raw) = &result.raw_headers {
                 resp.set_raw_headers(raw);
             }
