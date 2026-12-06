@@ -1919,7 +1919,6 @@ dependencies = [
  "southstar-js-services",
  "southstar-js-shadow",
  "southstar-js-storage",
- "southstar-js-temporal",
  "southstar-js-text",
  "southstar-js-top-layer",
  "southstar-js-traversal",
@@ -2596,7 +2595,6 @@ dependencies = [
  "southstar-js-services",
  "southstar-js-shadow",
  "southstar-js-storage",
- "southstar-js-temporal",
  "southstar-js-text",
  "southstar-js-top-layer",
  "southstar-js-traversal",
@@ -2871,7 +2869,6 @@ dependencies = [
  "southstar-js-engine",
  "southstar-js-intl",
  "southstar-js-realm",
- "southstar-js-temporal",
  "southstar-js-wasm",
  "southstar-layout",
  "southstar-net",
@@ -2924,15 +2921,6 @@ dependencies = [
  "southstar-js-runtime",
  "southstar-keyfile",
  "southstar-url",
-]
-
-[[package]]
-name = "southstar-js-temporal"
-version = "1.0.12-dev"
-dependencies = [
- "southstar-datetime",
- "southstar-glib",
- "southstar-js-engine",
 ]
 
 [[package]]
@@ -3052,7 +3040,6 @@ version = "1.0.12-dev"
 dependencies = [
  "southstar-js-engine",
  "southstar-js-intl",
- "southstar-js-temporal",
 ]
 
 [[package]]

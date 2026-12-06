@@ -3,6 +3,13 @@ Changelog:
 
 Southstar Browser 1.0.12-dev:
 ======
+* JavaScript: the in-tree Temporal crate `rust/js-temporal` is removed. Pages
+  and workers already got the engine's own, complete `Temporal`; the crate's
+  install step backed off when it found one, so nothing a page sees changes.
+  `southstar-jsshell run --temporal` is gone with it.
+* TLS: the rustls crypto provider is assembled in `rust/http` from ring's
+  cipher suites, key exchange groups and webpki's signature algorithms,
+  instead of through a rustls function deprecated in 0.23.48.
 * PDF: pdf.js is updated from 6.4.299 to 6.5.438 (`southstar-pdfjs` 6.5.438
   on crates.io, generated from npm's pdfjs-dist by `scripts/update-pdfjs.py`).
 * Dependencies updated to their newest compatible releases: rustls 0.23.48,

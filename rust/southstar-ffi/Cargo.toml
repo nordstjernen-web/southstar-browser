@@ -74,7 +74,6 @@ southstar-js-runtime = { path = "../js-runtime", version = "=1.0.12-dev" }
 southstar-js-services = { path = "../js-services", version = "=1.0.12-dev" }
 southstar-js-shadow = { path = "../js-shadow", version = "=1.0.12-dev" }
 southstar-js-storage = { path = "../js-storage", version = "=1.0.12-dev" }
-southstar-js-temporal = { path = "../js-temporal", version = "=1.0.12-dev" }
 southstar-js-text = { path = "../js-text", version = "=1.0.12-dev" }
 southstar-js-top-layer = { path = "../js-top-layer", version = "=1.0.12-dev" }
 southstar-js-traversal = { path = "../js-traversal", version = "=1.0.12-dev" }

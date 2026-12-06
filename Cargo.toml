@@ -90,7 +90,6 @@ members = [
     "rust/js-services",
     "rust/js-shadow",
     "rust/js-storage",
-    "rust/js-temporal",
     "rust/js-text",
     "rust/js-top-layer",
     "rust/js-traversal",

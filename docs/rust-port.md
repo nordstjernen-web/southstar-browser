@@ -761,9 +761,9 @@ Each backend implements the layer against its engine: QuickJS-ng and QuickJS
 through `quickjs-sys`, Boa and Nova as ordinary crate dependencies. A
 capability the engine lacks is emulated or reported: the Boa backend bounds
 runaway scripts with `RuntimeLimits` until an interrupt hook exists upstream,
-and its realms skip the bytecode cache. Southstar's own Temporal and `Intl`
-implementations stay in the bindings so every backend shows the same objects;
-using Boa's native ones is a later, measured choice.
+and its realms skip the bytecode cache. Southstar's own `Intl`
+implementation stays in the bindings; Temporal is Boa's (the in-tree
+`rust/js-temporal` was deleted in December 2026).
 
 **Selecting an engine.** A meson combo option `js_engine` with the values
 `quickjs-ng` (default) and `boa` (and `nova` if it gets a backend) maps to the
@@ -908,7 +908,7 @@ the one exception is a `legacy.rs` of C-ABI shims kept for callers that
 are not converted yet, compiled only with the `quickjs` feature and
 deleted entry by entry as its last caller moves. Worked examples:
 `rust/js-bind` (neutral core, `legacy.rs`, `quickjs`/`boa` features),
-`rust/js-realm`, `rust/js-intl` and `rust/js-temporal` (fully neutral,
+`rust/js-realm` and `rust/js-intl` (fully neutral,
 called through Cargo dependencies), `rust/js-runtime` (record, scopes and
 scheduling neutral; `ffi/imports.rs` declares the `nsr_` functions it calls;
 `ffi/legacy.rs` and `ffi/natives.rs` hold what is still raw), and the
@@ -1240,15 +1240,15 @@ in-tree fork, linked from meson's `libqjs`) and the Boa 0.22 backend, and
 `southstar-jsshell` (`rust/jsshell`) runs test262 and Octane on both; results
 are in `docs/js-engines.md`.
 
-The pilot binding is done: Temporal (`js_date.c`) is `rust/js-temporal`,
-written only against `js-engine`, and is the first Rust binding in the
-browser. The layer grew the primitives a binding needs (host objects carrying
+The pilot binding was Temporal (`js_date.c`), ported as `rust/js-temporal`
+and written only against `js-engine`: the first Rust binding in the
+browser. It was deleted in December 2026, since Boa's own Temporal is what
+pages get. The layer grew the primitives a binding needs (host objects carrying
 Rust data, constructors callable with or without `new`, `prototype` and
 `constructor` wiring, property attributes, `Symbol.toStringTag`, numeric and
 BigInt conversions, Range and Type errors) and an entry point that wraps a C
 `JSContext*`, and the QuickJS backend serves Bellard's engine through the
-`quickjs-original` feature. The same Temporal code runs unchanged on Boa in
-`southstar-jsshell --temporal`. On D8, hand-written natives over a small
+`quickjs-original` feature. The same Temporal code ran unchanged on Boa. On D8, hand-written natives over a small
 registration table read close to the C and were enough here; the next binding
 files will show whether WebIDL generation pays for itself.
 
@@ -1312,7 +1312,7 @@ observe the same sequence, and the DSP gives bit-identical samples.
 | `css_media.c` | 1,339 | `rust/css-media` | 6 (style) |
 | `css_prop_syntax.c` | 1,295 | `rust/css-prop-syntax` | 6 (style) |
 | `security.c` | 1,107 | `rust/sandbox` (and `rust/helper-ffi` for the media helpers) | 1 |
-| `js_date.c` | 1,531 | `rust/js-temporal` | 2 (JavaScript pilot) |
+| `js_date.c` | 1,531 | `rust/js-temporal`, deleted (Boa provides Temporal) | 2 (JavaScript pilot) |
 | `watchdog.c` | 583 | `rust/watchdog` | 4 |
 | `ext.c` | 1,265 | `rust/extensions` | 8 (WebExtensions) |
 | `js_intl.c` | 2,433 | `rust/js-intl` | 7 (JavaScript bindings) |

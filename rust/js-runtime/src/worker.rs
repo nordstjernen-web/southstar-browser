@@ -139,7 +139,6 @@ fn install_global(js: Js, scope: &mut Scope<'_>, setup: &WorkerSetup<'_>, origin
     #[cfg(feature = "wasm")]
     let _ = southstar_js_wasm::install(scope, &global);
     southstar_js_intl::install(scope, &global);
-    let _ = southstar_js_temporal::install(scope, &global);
     southstar_js_compression::nsr_compression_install(scope, &global);
     let _ = scope.set(&global, "crossOriginIsolated", Value::boolean(false));
     southstar_js_realm::hide_shared_array_buffer(scope, &global);
