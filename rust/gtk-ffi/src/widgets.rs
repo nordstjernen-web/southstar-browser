@@ -55,11 +55,6 @@ unsafe extern "C" {
     pub fn g_source_remove(tag: c_uint) -> GBoolean;
 
     pub fn g_get_monotonic_time() -> i64;
-    pub fn g_filename_to_uri(
-        filename: *const c_char,
-        hostname: *const c_char,
-        error: *mut *mut c_void,
-    ) -> *mut c_char;
     pub fn g_format_size(size: u64) -> *mut c_char;
     pub fn g_path_get_basename(file_name: *const c_char) -> *mut c_char;
     pub fn g_path_get_dirname(file_name: *const c_char) -> *mut c_char;

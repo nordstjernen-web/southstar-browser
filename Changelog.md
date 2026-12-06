@@ -3,6 +3,10 @@ Changelog:
 
 Southstar Browser 1.0.12-dev:
 ======
+* Cleanup from a scan of the whole tree for unused and duplicated code: a
+  leftover unit-test module in `rust/shell/src/uiscale.rs`, the unused
+  `make_dir`, an unused GLib import and an unused cairo constant are
+  removed, and `rust/paint` has one `content_origin` instead of two.
 * JavaScript: `Temporal.Now` uses the system time zone. `timeZoneId()`
   returned `UTC` and `plainDateTimeISO()`, `plainDateISO()`, `plainTimeISO()`
   and `zonedDateTimeISO()` gave UTC time whatever the machine's zone; they
