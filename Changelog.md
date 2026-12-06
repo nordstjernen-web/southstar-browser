@@ -3,6 +3,14 @@ Changelog:
 
 Southstar Browser 1.0.13-dev:
 ======
+* Security: a request with no top-level URL no longer reads `file:` URLs.
+  Only a request from a `file:` page and a navigation the browser itself
+  starts (the address bar, the command line) may, so a page script that runs
+  where the current URL is empty can no longer load a local file as a worker
+  script. A frame that has not loaded yet runs its scripts with the URL of
+  the document that contains it instead of an empty one, workers load `file:`
+  scripts only from a `file:` page, and the favicon is fetched with the
+  page's URL as its top-level URL.
 * Security: WebGL records the buffer behind a vertex attribute only when GL
   accepted the `vertexAttribPointer` or `vertexAttribIPointer` call, and
   refuses an attribute index of 16 or more. After a rejected call the record
