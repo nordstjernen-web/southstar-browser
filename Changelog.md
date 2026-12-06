@@ -3,6 +3,13 @@ Changelog:
 
 Southstar Browser 1.0.13-dev:
 ======
+* Security: `scripts/fetch-wgpu-native.sh`, which the Linux release
+  packaging uses to bundle `libwgpu_native.so`, checks each wgpu-native
+  release archive against a SHA-256 pinned in the script before extracting
+  it, also when the archive comes from the cache or a `WGPU_NATIVE_BASEURL`
+  mirror. A version or asset without a pinned checksum, or a mismatch, is
+  refused and the build goes on without WebGPU (or fails with
+  `NS_WEBGPU=enabled`). Before, whatever the download returned was bundled.
 * Security (Linux): a renderer can no longer widen the next sandbox or
   steer the cache cleanup with a symbolic link. Every Southstar process
   granted read and write access to `~/.cache/southstar/cache`, a path inside

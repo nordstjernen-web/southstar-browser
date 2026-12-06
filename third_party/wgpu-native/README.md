@@ -11,8 +11,10 @@ via pkg-config (`wgpu_native`) or `-Dwgpu_native_root=/path/to/extracted/release
 - `include/webgpu/wgpu.h` — wgpu-native extensions (MIT OR Apache-2.0).
 
 Pinned to wgpu-native release **v29.0.1.1**. To update: download the matching
-release and replace these two headers (and bump `WGPU_NATIVE_VERSION` in
-`scripts/fetch-wgpu-native.sh`), then rebuild.
+release and replace these two headers, bump `WGPU_NATIVE_VERSION` in
+`scripts/fetch-wgpu-native.sh` and add the SHA-256 of each release asset it
+downloads to `pinned_sha256` there (the script refuses a version or asset
+without one), then rebuild.
 
 `scripts/fetch-wgpu-native.sh` downloads the matching release library for the
 host platform into `dl/` (git-ignored) and prints its root, so the release
