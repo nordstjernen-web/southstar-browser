@@ -3,6 +3,9 @@ Changelog:
 
 Southstar Browser 1.0.12-dev:
 ======
+* Dependencies: memchr is updated to 2.8.4, the one crate with a newer
+  compatible release. The ICU4X 2.4 crates stay at 2.3, which
+  `boa_icu_provider` 0.22 still requires.
 * Cleanup from a scan of the whole tree for unused and duplicated code: a
   leftover unit-test module in `rust/shell/src/uiscale.rs`, the unused
   `make_dir`, an unused GLib import and an unused cairo constant are
