@@ -58,6 +58,7 @@ pub(crate) fn make_scope(
         Value::int(sandbox as i32),
         text_or_undefined(ctx, doc_url),
         navigate,
+        ffi::make_post_message_this(ctx),
     ];
     ctx.call(&maker, &Value::undefined(), &args)
         .unwrap_or_else(Value::null)

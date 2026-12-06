@@ -4,7 +4,7 @@
 //! SPDX-License-Identifier: LicenseRef-NSL-1.0 OR GPL-3.0-or-later
 
 pub(crate) const SCOPE: &str = concat!(
-    "(function(realWin, iframeDoc, initialURL, sandbox, docURL, navigate){",
+    "(function(realWin, iframeDoc, initialURL, sandbox, docURL, navigate, postMessageThis){",
     "  var url = initialURL || 'about:blank';",
     "  var shown = docURL || '';",
     "  function vis(){ return shown || url; }",
@@ -69,7 +69,7 @@ pub(crate) const SCOPE: &str = concat!(
     "    get onpopstate(){ return onpop; }, set onpopstate(v){ onpop=v; },",
     "    get onmessage(){ return onmsg; }, set onmessage(v){ onmsg=v; },",
     "    __nsDeliverMessage: function(ev){ fire(msgL, onmsg, ev); },",
-    "    postMessage: realWin.__nsPostMessageThis,",
+    "    postMessage: postMessageThis,",
     "    addEventListener: function(type, fn, o){",
     "      if (type==='hashchange'){ hashL.push(fn); return; }",
     "      if (type==='popstate'){ popL.push(fn); return; }",

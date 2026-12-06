@@ -3,6 +3,13 @@ Changelog:
 
 Southstar Browser 1.0.13-dev:
 ======
+* Security: the internal `__nsPostMessageFrom`, `__nsPostMessageTo` and
+  `__nsPostMessageThis` functions are no longer properties of every window.
+  The first let a script name any window it held as the `source` of a
+  message, and `event.origin` followed. The frame scope gets the one helper
+  it needs as an argument, and the window an embedder reads from
+  `contentWindow` of a cross-origin frame names the reading script's window
+  as the sender, not the realm the property getter came from.
 * Security: a service worker answers a `fetch` only for a document of its
   own origin, and its answer no longer carries an invented
   `Access-Control-Allow-Origin: *`. A frame of another origin in the same
