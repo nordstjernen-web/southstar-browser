@@ -662,9 +662,10 @@ pub fn set_blob_resolver(resolver: BlobResolver) {
     *lock(&BLOB_RESOLVER) = Some(resolver);
 }
 
-pub fn fetch_blocking(url: &CStr) -> Option<Response> {
+pub fn fetch_blocking(url: &CStr, top_url: Option<&CStr>) -> Option<Response> {
     request_blocking(&FetchRequest {
         url: url.to_bytes(),
+        top_url: top_url.map(CStr::to_bytes),
         method: Some(b"GET"),
         ..FetchRequest::default()
     })

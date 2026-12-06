@@ -16,6 +16,13 @@ pub static ALLOW_FILE_URLS: AtomicBool = AtomicBool::new(false);
 const SEPARATOR: &[u8] = if cfg!(windows) { b"\\" } else { b"/" };
 const READ_CHUNK: usize = 65536;
 
+#[derive(Clone, Copy)]
+pub enum Requester<'a> {
+    Chrome,
+    Page(&'a [u8]),
+    Unknown,
+}
+
 pub struct Response {
     pub final_url: Vec<u8>,
     pub status: c_long,
@@ -23,9 +30,13 @@ pub struct Response {
     pub content_type: Option<Vec<u8>>,
 }
 
-fn access_allowed(top_url: Option<&[u8]>) -> bool {
+fn access_allowed(requester: Requester<'_>) -> bool {
     ALLOW_FILE_URLS.load(Ordering::Relaxed)
-        && top_url.is_none_or(|top| top.is_empty() || top.starts_with(b"file:"))
+        && match requester {
+            Requester::Chrome => true,
+            Requester::Page(page) => page.starts_with(b"file:"),
+            Requester::Unknown => false,
+        }
 }
 
 fn uri_for_path(path: &[u8], is_dir: bool) -> Option<Vec<u8>> {
@@ -119,7 +130,7 @@ fn read_file<S: Sink>(path: &[u8], body: &mut S, budget: u64) -> Result<(), Vec<
 
 pub fn respond<S: Sink>(
     url: &[u8],
-    top_url: Option<&[u8]>,
+    requester: Requester<'_>,
     body: &mut S,
     budget: impl FnOnce() -> u64,
 ) -> Option<Response> {
@@ -134,7 +145,7 @@ pub fn respond<S: Sink>(
             content_type: None,
         });
     }
-    if !access_allowed(top_url) {
+    if !access_allowed(requester) {
         return Some(Response {
             final_url: url.to_vec(),
             status: 0,
