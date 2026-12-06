@@ -3,6 +3,14 @@ Changelog:
 
 Southstar Browser 1.0.12:
 ======
+* Frames: `MessageEvent.source` is the sender's window again when a page
+  calls `postMessage` on a frame's `contentWindow`; it was the frame's own
+  window, so a frame that checks `event.source === parent` ignored the
+  message. DuckDuckGo's result links navigate through such a frame and did
+  nothing when clicked. The Boa fork recorded the called native function's
+  realm as the caller's since it followed upstream's native call frames;
+  `Context::native_caller_realm` and `Context::script_realm` now record the
+  realm that was current before the call.
 * Dependencies: memchr is updated to 2.8.4, the one crate with a newer
   compatible release. The ICU4X 2.4 crates stay at 2.3, which
   `boa_icu_provider` 0.22 still requires.

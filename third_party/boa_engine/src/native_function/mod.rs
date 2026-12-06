@@ -359,17 +359,17 @@ impl NativeFunction {
     }
 }
 
-/// Records `caller` as the script realm when this native call is the first of its chain, i.e.
-/// no native call is running at the current frame depth, and returns the previous record.
+/// Records the script realm for the native call whose frame was just pushed and returns the
+/// previous record: `caller`, the realm that was current before the push, when this native call
+/// is the first of its chain, or the realm the calling native call recorded when it is not.
 fn enter_script_realm(context: &mut Context, caller: &Realm) -> Option<(usize, Realm)> {
     let depth = context.vm.frames.len();
     let previous = context.vm.native_script_realm.clone();
-    if previous
-        .as_ref()
-        .is_none_or(|(recorded, _)| *recorded != depth)
-    {
-        context.vm.native_script_realm = Some((depth, caller.clone()));
-    }
+    let script = match &previous {
+        Some((recorded, realm)) if *recorded + 1 == depth => realm.clone(),
+        _ => caller.clone(),
+    };
+    context.vm.native_script_realm = Some((depth, script));
     previous
 }
 
@@ -411,7 +411,8 @@ pub(crate) fn native_function_call(
         .shadow_stack
         .push_native(pc, name, native_source_info);
 
-    let realm = realm.unwrap_or_else(|| context.realm().clone());
+    let caller_realm = context.realm().clone();
+    let realm = realm.unwrap_or_else(|| caller_realm.clone());
 
     // Push a lightweight frame for the native call so the frame stack
     // correctly represents the spec's execution context stack (§10.3).
@@ -425,8 +426,8 @@ pub(crate) fn native_function_call(
     context.vm.frames.push(native_frame);
     context.vm.native_active_function = Some(this_function_object);
     let previous_caller_realm =
-        std::mem::replace(&mut context.vm.native_caller_realm, Some(realm.clone()));
-    let previous_script_realm = enter_script_realm(context, &realm);
+        std::mem::replace(&mut context.vm.native_caller_realm, Some(caller_realm.clone()));
+    let previous_script_realm = enter_script_realm(context, &caller_realm);
 
     let receiver = if constructor.is_some() {
         this.clone()
@@ -490,7 +491,8 @@ fn native_function_construct(
         .shadow_stack
         .push_native(pc, name, native_source_info);
 
-    let realm = realm.unwrap_or_else(|| context.realm().clone());
+    let caller_realm = context.realm().clone();
+    let realm = realm.unwrap_or_else(|| caller_realm.clone());
 
     // Push a lightweight frame for the native construct call.
     let native_frame = CallFrame::new(
@@ -502,7 +504,7 @@ fn native_function_construct(
     .with_flags(CallFrameFlags::REGISTERS_ALREADY_PUSHED | CallFrameFlags::NATIVE_FRAME);
     context.vm.frames.push(native_frame);
     context.vm.native_active_function = Some(this_function_object);
-    let previous_script_realm = enter_script_realm(context, &realm);
+    let previous_script_realm = enter_script_realm(context, &caller_realm);
 
     let new_target = context.vm.stack.pop();
     let args = context.vm.pop_native_arguments(argument_count);
