@@ -3,6 +3,12 @@ Changelog:
 
 Southstar Browser 1.0.13-dev:
 ======
+* Security: a frame with `srcdoc`, `about:blank` or no `src` takes its URL
+  and origin from the document that contains it. It took them from the top
+  page, so such a frame created inside a cross-origin frame ran with the top
+  page's origin and could read its cookies and its same-origin responses.
+  Scripts written into a frame with `document.write` run with that frame's
+  URL for the same reason.
 
 Southstar Browser 1.0.12:
 ======
