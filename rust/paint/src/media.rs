@@ -24,6 +24,7 @@ use crate::radii::{CornerRadii, box_border_radii, rounded_rect_path};
 use crate::text;
 use crate::text_layout::{self, FontDescription};
 use crate::util::{Rgba, UNIT_PERCENT, cmin, get, length_or, style_of};
+use crate::walk::content_origin;
 
 #[derive(Default)]
 pub struct TextureSurfaces {
@@ -235,14 +236,6 @@ fn paint_failed_image(cr: ContextRef, b: BoxRef<'_>) {
     cr.move_to(x + s, y);
     cr.line_to(x, y + s);
     cr.stroke();
-}
-
-fn content_origin(b: BoxRef<'_>) -> (f64, f64) {
-    let (m, bd, p) = (b.margin(), b.border(), b.padding());
-    (
-        b.x() + m.left + bd.left + p.left,
-        b.y() + m.top + bd.top + p.top,
-    )
 }
 
 pub fn paint_svg(cr: ContextRef, b: BoxRef<'_>) {

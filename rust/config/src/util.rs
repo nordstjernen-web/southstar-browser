@@ -95,22 +95,14 @@ pub fn env_bytes(name: &str) -> Option<Vec<u8>> {
     std::env::var_os(name).map(std::ffi::OsString::into_encoded_bytes)
 }
 
-fn dir_builder(mode: u32, recursive: bool) -> fs::DirBuilder {
+pub fn make_dirs(path: &Path, mode: u32) -> io::Result<()> {
     let mut builder = fs::DirBuilder::new();
-    builder.recursive(recursive);
+    builder.recursive(true);
     #[cfg(unix)]
     std::os::unix::fs::DirBuilderExt::mode(&mut builder, mode);
     #[cfg(not(unix))]
     let _ = mode;
-    builder
-}
-
-pub fn make_dirs(path: &Path, mode: u32) -> io::Result<()> {
-    dir_builder(mode, true).create(path)
-}
-
-pub fn make_dir(path: &Path, mode: u32) -> io::Result<()> {
-    dir_builder(mode, false).create(path)
+    builder.create(path)
 }
 
 pub fn set_mode(path: &Path, mode: u32) -> io::Result<()> {
