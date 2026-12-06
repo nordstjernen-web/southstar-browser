@@ -10,9 +10,9 @@ repository.workspace = true
 homepage.workspace = true
 
 [dependencies]
-southstar-dom = { path = "../dom", version = "=1.0.12-dev" }
-southstar-html5 = { path = "../html5", version = "=1.0.12-dev" }
-southstar-xml = { path = "../xml", version = "=1.0.12-dev" }
+southstar-dom = { path = "../dom", version = "=1.0.12" }
+southstar-html5 = { path = "../html5", version = "=1.0.12" }
+southstar-xml = { path = "../xml", version = "=1.0.12" }
 
 [lints]
 workspace = true

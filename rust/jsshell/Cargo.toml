@@ -14,8 +14,8 @@ name = "southstar-jsshell"
 path = "src/main.rs"
 
 [dependencies]
-southstar-js-engine = { path = "../js-engine", version = "=1.0.12-dev", default-features = false }
-southstar-js-intl = { path = "../js-intl", version = "=1.0.12-dev" }
+southstar-js-engine = { path = "../js-engine", version = "=1.0.12", default-features = false }
+southstar-js-intl = { path = "../js-intl", version = "=1.0.12" }
 
 [features]
 boa-intl = ["southstar-js-engine/boa-intl"]
