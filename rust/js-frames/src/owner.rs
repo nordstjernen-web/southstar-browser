@@ -178,7 +178,8 @@ pub fn content_window(scope: &mut Scope<'_>, this: &Value) -> JsResult {
     if !window.is_object() || !ffi::is_cross_origin(js, node) {
         return Ok(window);
     }
-    Ok(realm::cross_origin_window(ctx, window))
+    let caller = Ctx::from_handle(scope.calling_frame_handle()).unwrap_or(ctx);
+    Ok(realm::cross_origin_window(caller, window))
 }
 
 pub fn svg_document(scope: &mut Scope<'_>, this: &Value, _args: &[Value]) -> JsResult {

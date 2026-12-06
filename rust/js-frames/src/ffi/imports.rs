@@ -14,6 +14,7 @@ pub(crate) use crate::links::nsr_window_bind_post_message;
 pub(crate) use crate::links::nsr_window_cancelAnimationFrame;
 pub(crate) use crate::links::nsr_window_dispatchEvent;
 pub(crate) use crate::links::nsr_window_make_post_message;
+pub(crate) use crate::links::nsr_window_make_post_message_this;
 pub(crate) use crate::links::nsr_window_removeEventListener;
 pub(crate) use crate::links::nsr_window_requestAnimationFrame;
 pub(crate) use southstar_js_services::nsr_services_clear_timer;

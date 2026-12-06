@@ -188,6 +188,11 @@ pub(crate) fn make_post_message(ctx: Ctx, window: &Value) -> Value {
         .unwrap_or_else(Value::undefined)
 }
 
+pub(crate) fn make_post_message_this(ctx: Ctx) -> Value {
+    ctx.try_enter(nsr_window_make_post_message_this)
+        .unwrap_or_else(Value::undefined)
+}
+
 pub(crate) fn finish_frame_realm(js: Js, ctx: Ctx, window: &Value, parent_global: &Value) {
     api::frame_realm_finish(js.ptr(), ctx.handle(), window, parent_global);
 }

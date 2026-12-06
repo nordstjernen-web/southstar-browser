@@ -3,7 +3,7 @@
 //! Copyright 2026 Andreas Røsdal
 //! SPDX-License-Identifier: LicenseRef-NSL-1.0 OR GPL-3.0-or-later
 
-use southstar_js_engine::{Attributes, NativeFn, Scope, Value};
+use southstar_js_engine::{Scope, Value};
 use southstar_unicode::until_nul_owned;
 
 use crate::ffi::{self, Js, Realm};
@@ -421,38 +421,12 @@ fn post_message(
     }
 }
 
-fn post_message_to(scope: &mut Scope<'_>, _this: &Value, args: &[Value]) -> Result<Value, Value> {
-    match args {
-        [target, rest @ ..] if !rest.is_empty() && target.is_object() => {
-            post_from_caller(scope, target, &Value::undefined(), rest)
-        }
-        _ => Ok(Value::undefined()),
-    }
-}
-
 fn post_message_this(scope: &mut Scope<'_>, this: &Value, args: &[Value]) -> Result<Value, Value> {
     if !this.is_object() {
         return Ok(Value::undefined());
     }
     post_from_caller(scope, this, &Value::undefined(), args)
 }
-
-fn post_message_from(scope: &mut Scope<'_>, _this: &Value, args: &[Value]) -> Result<Value, Value> {
-    match args {
-        [target, source, rest @ ..]
-            if !rest.is_empty() && target.is_object() && source.is_object() =>
-        {
-            post_from_caller(scope, target, source, rest)
-        }
-        _ => Ok(Value::undefined()),
-    }
-}
-
-const HELPERS: [(&str, u32, NativeFn); 3] = [
-    ("__nsPostMessageTo", 4, post_message_to),
-    ("__nsPostMessageThis", 3, post_message_this),
-    ("__nsPostMessageFrom", 5, post_message_from),
-];
 
 pub(crate) fn make_post_message(scope: &mut Scope<'_>, window: &Value) -> Value {
     scope.bound_function("", 2, post_message, core::slice::from_ref(window))
@@ -461,8 +435,8 @@ pub(crate) fn make_post_message(scope: &mut Scope<'_>, window: &Value) -> Value 
 pub(crate) fn bind_post_message(scope: &mut Scope<'_>, global: &Value) {
     let post = make_post_message(scope, global);
     set(scope, global, "postMessage", post);
-    for (name, arity, helper) in HELPERS {
-        let function = scope.function(name, arity, helper);
-        let _ = scope.define(global, name, function, Attributes::METHOD);
-    }
+}
+
+pub(crate) fn make_post_message_this(scope: &mut Scope<'_>) -> Value {
+    scope.function("postMessage", 2, post_message_this)
 }

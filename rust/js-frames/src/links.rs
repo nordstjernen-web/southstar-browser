@@ -30,6 +30,7 @@ pub struct JsWindowLinks {
     pub is_window_named: fn(&Value) -> bool,
     pub window_current_document_for: fn(&mut Scope<'_>, &Value) -> Option<Node<'static>>,
     pub window_make_post_message: fn(&mut Scope<'_>, &Value) -> Value,
+    pub window_make_post_message_this: fn(&mut Scope<'_>) -> Value,
     pub window_bind_post_message: fn(&mut Scope<'_>, &Value),
     pub window_post_message_from: fn(&mut Scope<'_>, &Value, &Value, &[Value]) -> Native,
 }
@@ -67,6 +68,10 @@ pub(crate) fn nsr_window_current_document_for(
 
 pub(crate) fn nsr_window_make_post_message(scope: &mut Scope<'_>, window: &Value) -> Value {
     (js_window_links().window_make_post_message)(scope, window)
+}
+
+pub(crate) fn nsr_window_make_post_message_this(scope: &mut Scope<'_>) -> Value {
+    (js_window_links().window_make_post_message_this)(scope)
 }
 
 pub(crate) fn nsr_window_bind_post_message(scope: &mut Scope<'_>, global: &Value) {
