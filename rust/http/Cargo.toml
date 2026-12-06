@@ -19,6 +19,7 @@ ruzstd = { version = "0.9", optional = true, default-features = false, features 
 ml-kem = { version = "0.3.2", default-features = false, features = ["zeroize"] }
 ring = { version = "0.17.14", default-features = false }
 rustls = { version = "0.23.46", default-features = false, features = ["ring", "std", "tls12"] }
+webpki = { package = "rustls-webpki", version = "0.103.17", default-features = false, features = ["ring", "std"] }
 zeroize = { version = "1.8", default-features = false }
 
 [features]
