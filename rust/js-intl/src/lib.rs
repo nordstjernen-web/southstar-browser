@@ -111,6 +111,10 @@ fn install_proto_hook(
     }
 }
 
+pub fn local_time_zone() -> String {
+    datetime::local_zone()
+}
+
 pub fn install(scope: &mut Scope<'_>, global: &Value) {
     if scope.has_property(global, "Intl").is_ok_and(|has| has) {
         return;

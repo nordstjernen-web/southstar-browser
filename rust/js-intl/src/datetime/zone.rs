@@ -365,6 +365,10 @@ fn local_zone_id() -> &'static str {
     })
 }
 
+pub(crate) fn local_zone() -> String {
+    local_zone_id().to_string()
+}
+
 thread_local! {
     static SYSTEM_ZONE: OnceCell<String> = const { OnceCell::new() };
 }

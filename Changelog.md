@@ -3,6 +3,11 @@ Changelog:
 
 Southstar Browser 1.0.12-dev:
 ======
+* JavaScript: `Temporal.Now` uses the system time zone. `timeZoneId()`
+  returned `UTC` and `plainDateTimeISO()`, `plainDateISO()`, `plainTimeISO()`
+  and `zonedDateTimeISO()` gave UTC time whatever the machine's zone; they
+  now use the zone `Intl.DateTimeFormat().resolvedOptions().timeZone`
+  reports, in pages and workers, with no new dependency.
 * JavaScript: the in-tree Temporal crate `rust/js-temporal` is removed. Pages
   and workers already got the engine's own, complete `Temporal`; the crate's
   install step backed off when it found one, so nothing a page sees changes.

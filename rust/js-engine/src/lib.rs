@@ -19,7 +19,7 @@ mod table;
 
 pub use handles::{
     CompileStringsFn, ContextHandle, InterruptFn, JobOutcome, MemoryUsage, ModuleLoadFn,
-    ModuleNormalizeFn, RejectionTrackerFn, RuntimeHandle, RuntimeOptions,
+    ModuleNormalizeFn, RejectionTrackerFn, RuntimeHandle, RuntimeOptions, TimeZoneFn,
 };
 pub use page_list::PageList;
 pub use realm_cache::RealmCache;
