@@ -74,7 +74,6 @@ pub use southstar_js_runtime;
 pub use southstar_js_services;
 pub use southstar_js_shadow;
 pub use southstar_js_storage;
-pub use southstar_js_temporal;
 pub use southstar_js_text;
 pub use southstar_js_top_layer;
 pub use southstar_js_traversal;
