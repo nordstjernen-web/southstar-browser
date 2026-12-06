@@ -10,8 +10,8 @@ repository.workspace = true
 homepage.workspace = true
 
 [dependencies]
-southstar-cairo = { path = "../cairo", version = "=1.0.12" }
-southstar-gtk-ffi = { path = "../gtk-ffi", version = "=1.0.12" }
+southstar-cairo = { path = "../cairo", version = "=1.0.13-dev" }
+southstar-gtk-ffi = { path = "../gtk-ffi", version = "=1.0.13-dev" }
 
 [lints]
 workspace = true

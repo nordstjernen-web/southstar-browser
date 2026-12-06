@@ -15,10 +15,10 @@ crate-type = ["cdylib"]
 path = "src/lib.rs"
 
 [dependencies]
-southstar-ffi = { path = "../southstar-ffi", version = "=1.0.12" }
+southstar-ffi = { path = "../southstar-ffi", version = "=1.0.13-dev" }
 
 [build-dependencies]
-southstar-build = { path = "../build", version = "=1.0.12" }
+southstar-build = { path = "../build", version = "=1.0.13-dev" }
 
 [features]
 avif = ["southstar-ffi/avif"]

@@ -10,14 +10,14 @@ repository.workspace = true
 homepage.workspace = true
 
 [dependencies]
-southstar-unicode = { path = "../unicode", version = "=1.0.12" }
-southstar-config = { path = "../config", version = "=1.0.12" }
-southstar-glib = { path = "../glib", version = "=1.0.12" }
-southstar-image-decoders = { path = "../image-decoders", version = "=1.0.12" }
-southstar-layout = { path = "../layout", version = "=1.0.12" }
-southstar-net = { path = "../net", version = "=1.0.12" }
-southstar-svg = { path = "../svg", version = "=1.0.12" }
-southstar-texture = { path = "../texture", version = "=1.0.12" }
+southstar-unicode = { path = "../unicode", version = "=1.0.13-dev" }
+southstar-config = { path = "../config", version = "=1.0.13-dev" }
+southstar-glib = { path = "../glib", version = "=1.0.13-dev" }
+southstar-image-decoders = { path = "../image-decoders", version = "=1.0.13-dev" }
+southstar-layout = { path = "../layout", version = "=1.0.13-dev" }
+southstar-net = { path = "../net", version = "=1.0.13-dev" }
+southstar-svg = { path = "../svg", version = "=1.0.13-dev" }
+southstar-texture = { path = "../texture", version = "=1.0.13-dev" }
 
 [features]
 avif = ["southstar-image-decoders/avif"]
