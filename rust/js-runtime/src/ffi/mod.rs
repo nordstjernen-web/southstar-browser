@@ -240,6 +240,7 @@ impl Js {
             interrupt_opaque: self.raw(),
             rejection_tracker: Some(tracker),
             compile_strings: Some(compile_strings_allowed),
+            time_zone: Some(southstar_js_intl::local_time_zone),
             module_normalize: Some(imports::nsr_js_module_normalize),
             module_load: Some(imports::nsr_js_module_load),
             ..RuntimeOptions::default()

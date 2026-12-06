@@ -10,6 +10,8 @@ mod pattern;
 mod temporal;
 mod zone;
 
+pub(crate) use zone::local_zone;
+
 use std::cell::{OnceCell, RefCell};
 use std::rc::Rc;
 use std::sync::OnceLock;

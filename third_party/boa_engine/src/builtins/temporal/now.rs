@@ -225,6 +225,11 @@ impl HostTimeZone for &Context {
         &self,
         provider: &(impl TimeZoneProvider + ?Sized),
     ) -> TemporalResult<TimeZone> {
+        if let Some(identifier) = self.host_hooks().system_time_zone_identifier()
+            && let Ok(time_zone) = TimeZone::try_from_str_with_provider(&identifier, provider)
+        {
+            return Ok(time_zone);
+        }
         #[cfg(not(feature = "system-time-zone"))]
         {
             Ok(TimeZone::utc_with_provider(provider))
