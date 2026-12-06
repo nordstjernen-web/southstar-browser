@@ -1,7 +1,7 @@
 Changelog:
 ==Significant changes in each release:
 
-Southstar Browser 1.0.12-dev:
+Southstar Browser 1.0.12:
 ======
 * Dependencies: memchr is updated to 2.8.4, the one crate with a newer
   compatible release. The ICU4X 2.4 crates stay at 2.3, which

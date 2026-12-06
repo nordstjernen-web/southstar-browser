@@ -168,7 +168,7 @@ members = [
 exclude = ["third_party"]
 
 [workspace.package]
-version = "1.0.12-dev"
+version = "1.0.12"
 edition = "2024"
 rust-version = "1.100"
 license = "LicenseRef-NSL-1.0 OR GPL-3.0-or-later"
