@@ -199,8 +199,9 @@ pub(crate) fn vertex_attrib_i_pointer(s: &mut Scope<'_>, this: &Value, a: &[Valu
     }
     let index = uint(s, a, 0);
     let kind = uint(s, a, 2);
-    gl::vertex_attrib_i_pointer(index, size, kind, stride, offset as usize);
-    g.attach_buffer(index, limits::bound_buffer(ARRAY_BUFFER));
+    g.point_attrib(index, || {
+        gl::vertex_attrib_i_pointer(index, size, kind, stride, offset as usize);
+    });
     undefined()
 }
 

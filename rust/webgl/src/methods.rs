@@ -808,8 +808,9 @@ pub(crate) fn vertex_attrib_pointer(s: &mut Scope<'_>, this: &Value, a: &[Value]
         g.st.borrow_mut().injected_error = INVALID_OPERATION;
         return undefined();
     }
-    gl::vertex_attrib_pointer(index, size, kind, normalized, stride, offset as usize);
-    g.attach_buffer(index, limits::bound_buffer(ARRAY_BUFFER));
+    g.point_attrib(index, || {
+        gl::vertex_attrib_pointer(index, size, kind, normalized, stride, offset as usize);
+    });
     undefined()
 }
 
