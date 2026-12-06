@@ -13,39 +13,39 @@ homepage.workspace = true
 path = "src/lib.rs"
 
 [dependencies]
-southstar-unicode = { path = "../unicode", version = "=1.0.12" }
-southstar-bookmarks = { path = "../bookmarks", version = "=1.0.12" }
-southstar-browser = { path = "../browser", version = "=1.0.12" }
-southstar-bytecode-cache = { path = "../bytecode-cache", version = "=1.0.12" }
-southstar-cairo = { path = "../cairo", version = "=1.0.12" }
-southstar-config = { path = "../config", version = "=1.0.12" }
-southstar-debuglog = { path = "../debuglog", version = "=1.0.12" }
-southstar-dom = { path = "../dom", version = "=1.0.12" }
-southstar-engine = { path = "../engine", version = "=1.0.12" }
-southstar-ffi = { path = "../southstar-ffi", version = "=1.0.12" }
-southstar-font = { path = "../font", version = "=1.0.12" }
-southstar-glib = { path = "../glib", version = "=1.0.12" }
-southstar-gtk = { path = "../gtk", version = "=1.0.12" }
-southstar-gtk-ffi = { path = "../gtk-ffi", version = "=1.0.12" }
-southstar-headless = { path = "../headless", version = "=1.0.12" }
-southstar-history = { path = "../history", version = "=1.0.12" }
-southstar-html-parser = { path = "../html-parser", version = "=1.0.12" }
-southstar-http-cache = { path = "../http-cache", version = "=1.0.12" }
-southstar-i18n = { path = "../i18n", version = "=1.0.12" }
-southstar-mcp = { path = "../mcp", version = "=1.0.12" }
-southstar-media-shm = { path = "../media-shm", version = "=1.0.12" }
-southstar-net = { path = "../net", version = "=1.0.12" }
-southstar-netutil = { path = "../netutil", version = "=1.0.12" }
-southstar-paint = { path = "../paint", version = "=1.0.12" }
-southstar-renderer-client = { path = "../renderer-client", version = "=1.0.12" }
-southstar-renderer-host = { path = "../renderer-host", version = "=1.0.12" }
-southstar-sandbox = { path = "../sandbox", version = "=1.0.12" }
-southstar-spellcheck = { path = "../spellcheck", version = "=1.0.12" }
-southstar-svg = { path = "../svg", version = "=1.0.12" }
-southstar-text = { path = "../text", version = "=1.0.12" }
-southstar-threaddump = { path = "../threaddump", version = "=1.0.12" }
-southstar-url = { path = "../url", version = "=1.0.12" }
-southstar-watchdog = { path = "../watchdog", version = "=1.0.12" }
+southstar-unicode = { path = "../unicode", version = "=1.0.13-dev" }
+southstar-bookmarks = { path = "../bookmarks", version = "=1.0.13-dev" }
+southstar-browser = { path = "../browser", version = "=1.0.13-dev" }
+southstar-bytecode-cache = { path = "../bytecode-cache", version = "=1.0.13-dev" }
+southstar-cairo = { path = "../cairo", version = "=1.0.13-dev" }
+southstar-config = { path = "../config", version = "=1.0.13-dev" }
+southstar-debuglog = { path = "../debuglog", version = "=1.0.13-dev" }
+southstar-dom = { path = "../dom", version = "=1.0.13-dev" }
+southstar-engine = { path = "../engine", version = "=1.0.13-dev" }
+southstar-ffi = { path = "../southstar-ffi", version = "=1.0.13-dev" }
+southstar-font = { path = "../font", version = "=1.0.13-dev" }
+southstar-glib = { path = "../glib", version = "=1.0.13-dev" }
+southstar-gtk = { path = "../gtk", version = "=1.0.13-dev" }
+southstar-gtk-ffi = { path = "../gtk-ffi", version = "=1.0.13-dev" }
+southstar-headless = { path = "../headless", version = "=1.0.13-dev" }
+southstar-history = { path = "../history", version = "=1.0.13-dev" }
+southstar-html-parser = { path = "../html-parser", version = "=1.0.13-dev" }
+southstar-http-cache = { path = "../http-cache", version = "=1.0.13-dev" }
+southstar-i18n = { path = "../i18n", version = "=1.0.13-dev" }
+southstar-mcp = { path = "../mcp", version = "=1.0.13-dev" }
+southstar-media-shm = { path = "../media-shm", version = "=1.0.13-dev" }
+southstar-net = { path = "../net", version = "=1.0.13-dev" }
+southstar-netutil = { path = "../netutil", version = "=1.0.13-dev" }
+southstar-paint = { path = "../paint", version = "=1.0.13-dev" }
+southstar-renderer-client = { path = "../renderer-client", version = "=1.0.13-dev" }
+southstar-renderer-host = { path = "../renderer-host", version = "=1.0.13-dev" }
+southstar-sandbox = { path = "../sandbox", version = "=1.0.13-dev" }
+southstar-spellcheck = { path = "../spellcheck", version = "=1.0.13-dev" }
+southstar-svg = { path = "../svg", version = "=1.0.13-dev" }
+southstar-text = { path = "../text", version = "=1.0.13-dev" }
+southstar-threaddump = { path = "../threaddump", version = "=1.0.13-dev" }
+southstar-url = { path = "../url", version = "=1.0.13-dev" }
+southstar-watchdog = { path = "../watchdog", version = "=1.0.13-dev" }
 
 [features]
 avif = ["southstar-ffi/avif"]

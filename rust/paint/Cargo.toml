@@ -10,28 +10,28 @@ repository.workspace = true
 homepage.workspace = true
 
 [dependencies]
-southstar-unicode = { path = "../unicode", version = "=1.0.12" }
-southstar-anim = { path = "../anim", version = "=1.0.12" }
-southstar-cairo = { path = "../cairo", version = "=1.0.12" }
-southstar-canvas = { path = "../canvas", version = "=1.0.12" }
-southstar-css = { path = "../css", version = "=1.0.12" }
-southstar-dom = { path = "../dom", version = "=1.0.12" }
-southstar-font = { path = "../font", version = "=1.0.12" }
-southstar-glib = { path = "../glib", version = "=1.0.12" }
-southstar-image = { path = "../image", version = "=1.0.12" }
-southstar-js-images = { path = "../js-images", version = "=1.0.12" }
-southstar-js-runtime = { path = "../js-runtime", version = "=1.0.12" }
-southstar-layout = { path = "../layout", version = "=1.0.12" }
-southstar-layout-geom = { path = "../layout-geom", version = "=1.0.12" }
-southstar-mat4 = { path = "../mat4", version = "=1.0.12" }
-southstar-numfmt = { path = "../numfmt", version = "=1.0.12" }
-southstar-selection = { path = "../selection", version = "=1.0.12" }
-southstar-spellcheck = { path = "../spellcheck", version = "=1.0.12" }
-southstar-style = { path = "../style", version = "=1.0.12" }
-southstar-svg = { path = "../svg", version = "=1.0.12" }
-southstar-text = { path = "../text", version = "=1.0.12" }
-southstar-texture = { path = "../texture", version = "=1.0.12" }
-southstar-video = { path = "../video", version = "=1.0.12" }
+southstar-unicode = { path = "../unicode", version = "=1.0.13-dev" }
+southstar-anim = { path = "../anim", version = "=1.0.13-dev" }
+southstar-cairo = { path = "../cairo", version = "=1.0.13-dev" }
+southstar-canvas = { path = "../canvas", version = "=1.0.13-dev" }
+southstar-css = { path = "../css", version = "=1.0.13-dev" }
+southstar-dom = { path = "../dom", version = "=1.0.13-dev" }
+southstar-font = { path = "../font", version = "=1.0.13-dev" }
+southstar-glib = { path = "../glib", version = "=1.0.13-dev" }
+southstar-image = { path = "../image", version = "=1.0.13-dev" }
+southstar-js-images = { path = "../js-images", version = "=1.0.13-dev" }
+southstar-js-runtime = { path = "../js-runtime", version = "=1.0.13-dev" }
+southstar-layout = { path = "../layout", version = "=1.0.13-dev" }
+southstar-layout-geom = { path = "../layout-geom", version = "=1.0.13-dev" }
+southstar-mat4 = { path = "../mat4", version = "=1.0.13-dev" }
+southstar-numfmt = { path = "../numfmt", version = "=1.0.13-dev" }
+southstar-selection = { path = "../selection", version = "=1.0.13-dev" }
+southstar-spellcheck = { path = "../spellcheck", version = "=1.0.13-dev" }
+southstar-style = { path = "../style", version = "=1.0.13-dev" }
+southstar-svg = { path = "../svg", version = "=1.0.13-dev" }
+southstar-text = { path = "../text", version = "=1.0.13-dev" }
+southstar-texture = { path = "../texture", version = "=1.0.13-dev" }
+southstar-video = { path = "../video", version = "=1.0.13-dev" }
 
 [lints]
 workspace = true

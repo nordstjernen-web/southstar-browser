@@ -1,6 +1,9 @@
 Changelog:
 ==Significant changes in each release:
 
+Southstar Browser 1.0.13-dev:
+======
+
 Southstar Browser 1.0.12:
 ======
 * Frames: `MessageEvent.source` is the sender's window again when a page

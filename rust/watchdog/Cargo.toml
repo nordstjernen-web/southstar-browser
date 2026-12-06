@@ -10,9 +10,9 @@ repository.workspace = true
 homepage.workspace = true
 
 [dependencies]
-southstar-debuglog = { path = "../debuglog", version = "=1.0.12" }
-southstar-glib = { path = "../glib", version = "=1.0.12" }
-southstar-sandbox = { path = "../sandbox", version = "=1.0.12" }
+southstar-debuglog = { path = "../debuglog", version = "=1.0.13-dev" }
+southstar-glib = { path = "../glib", version = "=1.0.13-dev" }
+southstar-sandbox = { path = "../sandbox", version = "=1.0.13-dev" }
 
 [lints]
 workspace = true
