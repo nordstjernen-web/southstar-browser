@@ -3,6 +3,16 @@ Changelog:
 
 Southstar Browser 1.0.13-dev:
 ======
+* Security (Linux): a renderer can no longer widen the next sandbox or
+  steer the cache cleanup with a symbolic link. Every Southstar process
+  granted read and write access to `~/.cache/southstar/cache`, a path inside
+  the renderer's own writable directory, and Landlock followed it, so a
+  renderer that replaced it with a link to another directory gave the
+  browser and the next renderers write access there, and the browser's cache
+  cleanup deleted files through it. That rule is gone (its parent
+  `~/.cache/southstar` already covers it), Southstar's own directories are
+  opened without following a symbolic link (a linked one is refused with a
+  warning), and the cleanup skips any directory that is a link.
 * Security (Linux): the renderer applies its sandbox before it initializes
   the engine. Landlock confines only the thread that calls it, and engine
   start-up already ran threads (the random-number warm-up, and Safe Browsing

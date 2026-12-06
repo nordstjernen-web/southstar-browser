@@ -224,6 +224,7 @@ mod linux {
     use super::{
         EXEC_DIRS, WRITABLE_DIRS, build_filename, dirname, download_dir, env_flag, file_test,
         getenv, glib_dir, gpu_devices_allowed, info, is_renderer, own_dir, remembered, strerror,
+        warning,
     };
     use crate::landlock::{self, Access};
     use core::ffi::{c_char, c_int, c_long, c_void};
@@ -239,6 +240,22 @@ mod linux {
     const LANDLOCK_CREATE_RULESET_VERSION: u32 = 1;
     const LANDLOCK_RULE_PATH_BENEATH: c_int = 1;
     const O_PATH: c_int = 0o10000000;
+    #[cfg(any(
+        target_arch = "arm",
+        target_arch = "aarch64",
+        target_arch = "powerpc",
+        target_arch = "powerpc64",
+        target_arch = "m68k"
+    ))]
+    const O_DIRECTORY_NOFOLLOW: c_int = 0o40000 | 0o100000;
+    #[cfg(not(any(
+        target_arch = "arm",
+        target_arch = "aarch64",
+        target_arch = "powerpc",
+        target_arch = "powerpc64",
+        target_arch = "m68k"
+    )))]
+    const O_DIRECTORY_NOFOLLOW: c_int = 0o200000 | 0o400000;
     pub(super) const PR_SET_NO_NEW_PRIVS: c_int = 38;
     const ENOSYS: c_int = 38;
     const EOPNOTSUPP: c_int = 95;
@@ -313,18 +330,33 @@ mod linux {
         }
     }
 
+    fn open_path(path: &[u8], flags: c_int) -> std::io::Result<std::fs::File> {
+        std::fs::OpenOptions::new()
+            .read(true)
+            .custom_flags(flags)
+            .open(std::ffi::OsStr::from_bytes(path))
+    }
+
     struct Ruleset(OwnedFd);
 
     impl Ruleset {
         fn allow(&self, access: u64, path: &[u8]) {
-            let path = std::ffi::OsStr::from_bytes(path);
-            let Ok(file) = std::fs::OpenOptions::new()
-                .read(true)
-                .custom_flags(O_PATH)
-                .open(path)
-            else {
-                return;
-            };
+            if let Ok(file) = open_path(path, O_PATH) {
+                self.add(access, &file);
+            }
+        }
+
+        fn allow_own(&self, access: u64, path: &[u8]) {
+            match open_path(path, O_PATH | O_DIRECTORY_NOFOLLOW) {
+                Ok(file) => self.add(access, &file),
+                Err(error) => warning(&format!(
+                    "landlock: not granting access to {}: {error}; it must be a directory, not a symbolic link",
+                    String::from_utf8_lossy(path)
+                )),
+            }
+        }
+
+        fn add(&self, access: u64, file: &std::fs::File) {
             let rule = PathBeneathAttr {
                 allowed_access: access,
                 parent_fd: file.as_raw_fd(),
@@ -472,27 +504,24 @@ mod linux {
         }
         if let Some(runtime) = glib_dir(glib::user_runtime_dir) {
             if renderer {
-                rules.allow(fs_rw, &own_dir(&runtime, &[b"southstar"]));
+                rules.allow_own(fs_rw, &own_dir(&runtime, &[b"southstar"]));
             } else {
                 rules.allow(fs_rw, &runtime);
             }
         }
         if let Some(config) = &config {
             if renderer {
-                rules.allow(fs_read, &own_dir(config, &[b"southstar"]));
-                rules.allow(fs_rw, &own_dir(config, &[b"southstar", b"cookies"]));
+                rules.allow_own(fs_read, &own_dir(config, &[b"southstar"]));
+                rules.allow_own(fs_rw, &own_dir(config, &[b"southstar", b"cookies"]));
             } else {
-                rules.allow(fs_rw, &own_dir(config, &[b"southstar"]));
+                rules.allow_own(fs_rw, &own_dir(config, &[b"southstar"]));
             }
         }
         for base in [&data, &cache].into_iter().flatten() {
-            rules.allow(fs_rw, &own_dir(base, &[b"southstar"]));
+            rules.allow_own(fs_rw, &own_dir(base, &[b"southstar"]));
         }
         if !renderer && let Some(state) = glib_dir(glib::user_state_dir) {
-            rules.allow(fs_rw, &own_dir(&state, &[b"southstar"]));
-        }
-        if let Some(cache) = &cache {
-            rules.allow(fs_rw, &own_dir(cache, &[b"southstar", b"cache"]));
+            rules.allow_own(fs_rw, &own_dir(&state, &[b"southstar"]));
         }
 
         let downloads = match download_dir().filter(|dir| !dir.is_empty()) {

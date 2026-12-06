@@ -160,6 +160,9 @@ fn clear_cache_dir(name: &CStr, min_age_s: i64) {
         let Some(d) = stack.pop() else {
             break;
         };
+        if !std::fs::symlink_metadata(&d).is_ok_and(|m| m.is_dir()) {
+            continue;
+        }
         if let Ok(entries) = std::fs::read_dir(&d) {
             for entry in entries.flatten() {
                 let child = entry.path();
