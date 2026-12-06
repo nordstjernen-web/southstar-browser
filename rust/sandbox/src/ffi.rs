@@ -362,9 +362,22 @@ mod linux {
         }
     }
 
+    fn require_single_thread() {
+        let threads = std::fs::read_dir("/proc/self/task").map_or(1, Iterator::count);
+        if threads > 1 {
+            refuse_to_run(&format!(
+                "the renderer is running {threads} threads before its sandbox, and Landlock would confine only one"
+            ));
+        }
+    }
+
     pub(super) fn sandbox_init(self_exe: Option<&[u8]>) {
         if env_flag(c"NS_NO_SANDBOX") {
             return;
+        }
+        let renderer = is_renderer();
+        if renderer {
+            require_single_thread();
         }
         let abi = create_ruleset(None, LANDLOCK_CREATE_RULESET_VERSION);
         let access = Access::for_abi(abi);
@@ -415,7 +428,6 @@ mod linux {
         if gpu_devices_allowed() {
             allow_gpu_device_nodes(&rules, fs_read);
         }
-        let renderer = is_renderer();
         if !renderer && file_test(b"/dev/snd", glib::FILE_TEST_IS_DIR) {
             rules.allow(fs_read | landlock::WRITE_FILE, b"/dev/snd");
         }

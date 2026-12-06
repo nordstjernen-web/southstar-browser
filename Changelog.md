@@ -3,6 +3,12 @@ Changelog:
 
 Southstar Browser 1.0.13-dev:
 ======
+* Security (Linux): the renderer applies its sandbox before it initializes
+  the engine. Landlock confines only the thread that calls it, and engine
+  start-up already ran threads (the random-number warm-up, and Safe Browsing
+  in builds with a key), which kept the wider rights the renderer inherits
+  from the browser window. The renderer now refuses to start if it is running
+  more than one thread when the sandbox is applied.
 * Security (Linux): the renderer's seccomp argument filter loads again. One
   of its rules compared the same system call argument twice, which libseccomp
   refuses, and the whole filter was dropped with only a warning: a renderer

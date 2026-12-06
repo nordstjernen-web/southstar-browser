@@ -233,6 +233,7 @@ fn webgpu_allowed() -> bool {
 }
 
 pub fn sandbox(self_exe: Option<&CStr>) {
+    southstar_config::init();
     southstar_sandbox::win32_mitigations_init(false);
     southstar_sandbox::confine_as_renderer();
     if southstar_config::webgl_enabled() || webgpu_allowed() {
