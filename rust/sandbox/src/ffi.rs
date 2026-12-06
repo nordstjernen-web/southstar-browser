@@ -279,12 +279,14 @@ mod linux {
     }
 
     pub(super) fn require_or_die(what: &str) {
-        if !env_flag(c"NS_REQUIRE_SANDBOX") {
-            return;
+        if env_flag(c"NS_REQUIRE_SANDBOX") {
+            refuse_to_run(&format!("{what}, but NS_REQUIRE_SANDBOX is set"));
         }
-        let message = format!(
-            "southstar: {what}, but NS_REQUIRE_SANDBOX is set \u{2014} refusing to run untrusted content unconfined.\n"
-        );
+    }
+
+    pub(super) fn refuse_to_run(why: &str) -> ! {
+        let message =
+            format!("southstar: {why} \u{2014} refusing to run untrusted content unconfined.\n");
         let message = std::ffi::CString::new(message).unwrap_or_default();
         // SAFETY: the format is a literal "%s" and its one argument is a NUL-terminated string that outlives the call.
         unsafe { super::g_printerr(c"%s".as_ptr(), message.as_ptr()) };
@@ -574,7 +576,7 @@ mod linux {
 
 #[cfg(all(target_os = "linux", feature = "seccomp"))]
 mod seccomp {
-    use super::linux::{errno, require_or_die, set_no_new_privs};
+    use super::linux::{errno, refuse_to_run, require_or_die, set_no_new_privs};
     use super::{info, is_renderer, strerror, warning};
     use core::ffi::{c_char, c_int, c_uint, c_void};
     use core::ptr::{self, NonNull};
@@ -586,6 +588,7 @@ mod seccomp {
     const SCMP_FLTATR_CTL_TSYNC: c_int = 4;
     const SCMP_CMP_MASKED_EQ: c_int = 7;
     const SCMP_CMP_NE: c_int = 1;
+    const SCMP_CMP_EQ: c_int = 4;
     const NR_SCMP_ERROR: c_int = -1;
     const TIOCSTI: u64 = 0x5412;
     const TIOCLINUX: u64 = 0x541C;
@@ -749,6 +752,25 @@ mod seccomp {
         }
     }
 
+    fn equals(arg: c_uint, value: u64) -> ArgCmp {
+        ArgCmp {
+            arg,
+            op: SCMP_CMP_EQ,
+            datum_a: value,
+            datum_b: 0,
+        }
+    }
+
+    fn allow(filter: &Filter, name: &str, nr: c_int) {
+        if !(is_renderer() && name == "prlimit64") {
+            filter.add(SCMP_ACT_ALLOW, nr, &[]);
+            return;
+        }
+        for own in [0, u64::from(std::process::id())] {
+            filter.add(SCMP_ACT_ALLOW, nr, &[equals(0, own)]);
+        }
+    }
+
     fn confine_renderer(filter: &Filter) -> c_int {
         let pid = u64::from(std::process::id());
         let mut rules: Vec<(&str, u32, Vec<ArgCmp>)> = Vec::new();
@@ -768,11 +790,6 @@ mod seccomp {
         for name in OWN_PROCESS_ONLY {
             rules.push((name, SCMP_ACT_ERRNO_EPERM, vec![differs(0, pid)]));
         }
-        rules.push((
-            "prlimit64",
-            SCMP_ACT_ERRNO_EPERM,
-            vec![differs(0, 0), differs(0, pid)],
-        ));
         rules.push(("sched_setattr", SCMP_ACT_ERRNO_EPERM, vec![differs(0, 0)]));
         rules.push(("setpriority", SCMP_ACT_ERRNO_EPERM, vec![differs(1, 0)]));
         for (name, action, compare) in rules {
@@ -815,10 +832,13 @@ mod seccomp {
             };
             rc = filter.add(SCMP_ACT_ERRNO_EPERM, nr, &[compare]);
         }
-        if rc == 0 {
-            rc = filter.load();
+        if rc != 0 {
+            refuse_to_run(&format!(
+                "libseccomp rejected a seccomp argument filter rule ({})",
+                strerror(-rc)
+            ));
         }
-        rc
+        filter.load()
     }
 
     pub(super) fn init() {
@@ -850,7 +870,7 @@ mod seccomp {
             if nr == NR_SCMP_ERROR {
                 continue;
             }
-            filter.add(SCMP_ACT_ALLOW, nr, &[]);
+            allow(&filter, name, nr);
         }
         let rc = filter.load();
         if rc != 0 {

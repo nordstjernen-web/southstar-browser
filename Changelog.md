@@ -3,6 +3,13 @@ Changelog:
 
 Southstar Browser 1.0.13-dev:
 ======
+* Security (Linux): the renderer's seccomp argument filter loads again. One
+  of its rules compared the same system call argument twice, which libseccomp
+  refuses, and the whole filter was dropped with only a warning: a renderer
+  could open Unix sockets, map memory writable and executable, signal other
+  processes and create namespaces. The `prlimit64` restriction to the
+  renderer's own process is now two allow rules in the syscall filter, and a
+  rejected argument rule stops the process at startup.
 * Security: the internal `__nsPostMessageFrom`, `__nsPostMessageTo` and
   `__nsPostMessageThis` functions are no longer properties of every window.
   The first let a script name any window it held as the `source` of a
