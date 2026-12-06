@@ -14,6 +14,7 @@ pub mod ftp;
 mod inflate;
 pub mod policy;
 mod proxy;
+mod ring_provider;
 mod tls;
 mod transfer;
 mod x25519_mlkem768;
