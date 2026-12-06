@@ -3,6 +3,12 @@ Changelog:
 
 Southstar Browser 1.0.13-dev:
 ======
+* Security: WebGL records the buffer behind a vertex attribute only when GL
+  accepted the `vertexAttribPointer` or `vertexAttribIPointer` call, and
+  refuses an attribute index of 16 or more. After a rejected call the record
+  named a buffer GL did not use, so the buffer GL still drew from could be
+  deleted and its name reused with a larger size, and a draw was then checked
+  against the wrong buffer's size.
 * Security: a frame with `srcdoc`, `about:blank` or no `src` takes its URL
   and origin from the document that contains it. It took them from the top
   page, so such a frame created inside a cross-origin frame ran with the top
