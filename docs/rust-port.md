@@ -177,9 +177,9 @@ as they are.
 ### 4.2 Structure that shapes the plan
 
 **Processes.** The shell (`southstar`) runs one sandboxed `southstar-renderer`
-per tab, plus lazily spawned `southstar-audio` and `southstar-video` helpers;
-the watchdog is a supervisor mode of `southstar` itself, and Windows adds a
-small `southstar-launcher`. The interfaces between them are narrow:
+per tab, plus lazily spawned `southstar-audio` and `southstar-video` helpers,
+and Windows adds a small `southstar-launcher`. The interfaces between them are
+narrow:
 
 - *Shell ↔ renderer*: `fork`+`exec` with a socketpair on fd 3 (inherited pipes
   on Windows, or stdio for embedders), carrying HTTP/1.1 requests with JSON
@@ -571,8 +571,8 @@ works on all platforms.
 Done (October 2026), with one change of route: the shell calls GTK through
 `rust/gtk-ffi`, hand-written declarations of the GTK, GDK, GIO and GObject
 functions it uses, instead of `gtk4-rs`, which keeps the dependency tree
-empty and the MSRV free of gtk-rs. `rust/headless` and `rust/watchdog` hold the
-headless driver and the watchdog. `macos_dock.m` (the Dock menu, Objective-C)
+empty and the MSRV free of gtk-rs. `rust/headless` holds the headless driver;
+`rust/watchdog`, the watchdog ported with it, was later removed. `macos_dock.m` (the Dock menu, Objective-C)
 is the one shell file still not Rust; it moves to Rust over `objc_msgSend`
 declarations when a macOS box can check it.
 
@@ -754,7 +754,7 @@ bindings use today, and nothing engine-specific:
   rejection tracking;
 - script and module evaluation, a module loader, and an optional bytecode
   cache (a backend without serialisation leaves `bytecode_cache` unused);
-- an interrupt check for the watchdog and `js_eval_budget_ms`, and a memory
+- an interrupt check for `js_eval_budget_ms`, and a memory
   limit for `js_memory_cap_mb`.
 
 Each backend implements the layer against its engine: QuickJS-ng and QuickJS
@@ -1313,7 +1313,7 @@ observe the same sequence, and the DSP gives bit-identical samples.
 | `css_prop_syntax.c` | 1,295 | `rust/css-prop-syntax` | 6 (style) |
 | `security.c` | 1,107 | `rust/sandbox` (and `rust/helper-ffi` for the media helpers) | 1 |
 | `js_date.c` | 1,531 | `rust/js-temporal`, deleted (Boa provides Temporal) | 2 (JavaScript pilot) |
-| `watchdog.c` | 583 | `rust/watchdog` | 4 |
+| `watchdog.c` | 583 | `rust/watchdog`, deleted (the next launch reports a crash instead) | 4 |
 | `ext.c` | 1,265 | `rust/extensions` | 8 (WebExtensions) |
 | `js_intl.c` | 2,433 | `rust/js-intl` | 7 (JavaScript bindings) |
 | `camera.c` | 393 | `rust/camera` | 8 |

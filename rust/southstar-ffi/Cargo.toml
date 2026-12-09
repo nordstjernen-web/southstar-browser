@@ -120,7 +120,6 @@ southstar-webgpu = { path = "../webgpu", version = "=1.0.13-dev", optional = tru
 southstar-text = { path = "../text", version = "=1.0.13-dev" }
 southstar-texture = { path = "../texture", version = "=1.0.13-dev" }
 southstar-video = { path = "../video", version = "=1.0.13-dev" }
-southstar-watchdog = { path = "../watchdog", version = "=1.0.13-dev" }
 southstar-engine = { path = "../engine", version = "=1.0.13-dev" }
 southstar-headless = { path = "../headless", version = "=1.0.13-dev" }
 southstar-idb = { path = "../idb", version = "=1.0.13-dev" }

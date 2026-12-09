@@ -23,7 +23,7 @@ leave safe Rust, and the amount of it may only go down.
    handles, so this category shrinks too.
 4. **Operating-system primitives** that have no safe standard-library
    wrapper: process spawning and the seccomp sandbox (`rust/sandbox`),
-   signals and the watchdog, shared memory and `mmap` (`rust/media-shm`,
+   signals, shared memory and `mmap` (`rust/media-shm`,
    the renderer framebuffer). Shared memory is wrapped in a type that
    checks every offset and length against the mapping's size.
 5. **SIMD intrinsics**, behind a safe function with a scalar fallback.

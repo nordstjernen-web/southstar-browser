@@ -154,7 +154,6 @@ members = [
     "rust/url",
     "rust/video",
     "rust/video-helper",
-    "rust/watchdog",
     "rust/webaudio",
     "rust/webcrypto",
     "rust/webgl",
