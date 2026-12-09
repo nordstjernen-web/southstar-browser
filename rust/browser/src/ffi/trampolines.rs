@@ -252,6 +252,11 @@ pub fn run_settle_loop(b: &NsBrowser, settle_ms: c_int) {
             }
             ControlFlow::Continue(())
         });
+        scope.idle_add_once(|| {
+            if settle::drained_quiet(b) {
+                main_loop.quit();
+            }
+        });
         main_loop.run();
     });
 }

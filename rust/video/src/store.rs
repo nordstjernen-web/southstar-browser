@@ -410,6 +410,10 @@ impl VideoCache {
         self.with(|c| c.pending != 0).unwrap_or(false)
     }
 
+    pub fn is_empty(self) -> bool {
+        self.with(|c| c.videos.is_empty()).unwrap_or(true)
+    }
+
     pub fn mse_append(self, stream_id: u32, kind: u8, data: &[u8]) -> bool {
         stream_id != 0
             && !data.is_empty()

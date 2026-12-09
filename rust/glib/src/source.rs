@@ -245,6 +245,19 @@ impl<'env> Scope<'env> {
             ControlFlow::Break(())
         })
     }
+
+    pub fn idle_add_once(&self, func: impl FnOnce() + 'env) -> SourceId {
+        let mut func = Some(func);
+        self.track(
+            Box::new(move || {
+                if let Some(func) = func.take() {
+                    func();
+                }
+                ControlFlow::Break(())
+            }),
+            Kind::Idle,
+        )
+    }
 }
 
 struct ScopeEnd<'a, 'env>(&'a Scope<'env>);
