@@ -127,6 +127,26 @@ pub fn settle_tick(b: &NsBrowser, state: &mut SettleState) -> bool {
     false
 }
 
+pub fn drained_quiet(b: &NsBrowser) -> bool {
+    if busy(b) {
+        return false;
+    }
+    tick_smil(b, southstar_glib::monotonic_us());
+    if b.js().is_some_and(ffi::Js::consume_mutated) {
+        b.dirty.set(true);
+    }
+    if b.js().is_some_and(ffi::Js::needs_tick) {
+        return false;
+    }
+    if b.smil().is_some_and(|timeline| timeline.has_active()) {
+        return false;
+    }
+    if b.videos().is_some_and(|videos| !videos.is_empty()) {
+        return false;
+    }
+    settle_quiet(b)
+}
+
 pub fn settle(b: &NsBrowser, settle_ms: c_int) {
     if settle_ms <= 0 {
         return;
