@@ -99,6 +99,7 @@ pub fn run(args: &[&[u8]]) -> c_int {
     for (name, value, _) in settings.iter().filter(|(_, _, wanted)| *wanted) {
         set_env(name, value);
     }
+    let fontconfig = sys::start_fontconfig();
     let self_exe = c_string_until_nul(args[0]);
     southstar_i18n::init(Some(&self_exe));
     engine::sandbox(Some(&self_exe));
@@ -116,6 +117,9 @@ pub fn run(args: &[&[u8]]) -> c_int {
     };
     let mut conn = Conn::boxed(channel.ctrl_r);
     let mut head = Head::boxed();
+    if let Some(fontconfig) = fontconfig {
+        let _ = fontconfig.join();
+    }
     while conn.read_head(&mut head) {
         let mut body = vec![0u8; head.content_length.max(0) as usize];
         if !body.is_empty() && !conn.read_body(&mut body) {
@@ -179,6 +183,10 @@ mod sys {
     }
 
     pub fn prepare_fonts() {}
+
+    pub fn start_fontconfig() -> Option<std::thread::JoinHandle<()>> {
+        None
+    }
 
     pub fn watch_parent() -> bool {
         #[cfg(target_os = "linux")]
@@ -346,12 +354,30 @@ mod sys {
         if super::env(c"PANGOCAIRO_BACKEND").is_none() {
             super::set_env(c"PANGOCAIRO_BACKEND", c"fc");
         }
-        // SAFETY: FcInit takes no arguments and loads the configuration the variables above point at.
+    }
+
+    #[cfg(feature = "fontconfig")]
+    fn init_fontconfig() {
+        // SAFETY: FcInit takes no arguments, loads the configuration prepare_fonts pointed the environment at, and fontconfig makes concurrent initialization safe.
         unsafe { FcInit() };
+    }
+
+    #[cfg(feature = "fontconfig")]
+    pub fn start_fontconfig() -> Option<std::thread::JoinHandle<()>> {
+        std::thread::Builder::new()
+            .name("ns-fc-init".into())
+            .spawn(init_fontconfig)
+            .inspect_err(|_| init_fontconfig())
+            .ok()
     }
 
     #[cfg(not(feature = "fontconfig"))]
     pub fn prepare_fonts() {}
+
+    #[cfg(not(feature = "fontconfig"))]
+    pub fn start_fontconfig() -> Option<std::thread::JoinHandle<()>> {
+        None
+    }
 
     pub fn watch_parent() -> bool {
         true

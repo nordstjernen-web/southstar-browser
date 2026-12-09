@@ -10,6 +10,9 @@ Southstar Browser 1.0.13-dev:
   frame callback, CSS or SVG (SMIL) animation, image or video now settles at
   once: a static test page went from 49 ms to 9 ms. Pages that still have
   work, and every page with a video, settle as before.
+* Windows: the renderer initializes fontconfig on a background thread while
+  the engine starts, and waits for it before the first request, instead of
+  loading the font configuration before anything else.
 * Security: `scripts/fetch-wgpu-native.sh`, which the Linux release
   packaging uses to bundle `libwgpu_native.so`, checks each wgpu-native
   release archive against a SHA-256 pinned in the script before extracting
