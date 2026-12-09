@@ -8,6 +8,7 @@ mod chrome;
 mod downloads;
 mod ffi;
 mod icons;
+mod instance;
 mod pagelayers;
 mod procview;
 mod remote;

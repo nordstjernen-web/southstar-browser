@@ -178,21 +178,6 @@ fn refresh(tm: &mut TaskManager) {
     tm.list.remove_all();
 
     let brand = tr_string(c"Southstar Browser");
-    let wpid = southstar_watchdog::supervisor_pid();
-    if wpid > 0 {
-        let info = proc_info(wpid);
-        add_row(
-            tm,
-            Row {
-                icon_name: c"applications-system-symbolic",
-                name: format!("{brand} ({})", tr_string(c"watchdog")),
-                pid: wpid,
-                state: &info.state,
-                rss: info.rss,
-                view: None,
-            },
-        );
-    }
     let gpid = renderer_client::self_pid();
     let info = proc_info(gpid);
     add_row(

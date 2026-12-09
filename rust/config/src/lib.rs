@@ -80,7 +80,6 @@ pub struct NsConfig {
     pub local_storage_enabled: GBoolean,
     pub cache_enabled: GBoolean,
     pub tls_allow_insecure_override: GBoolean,
-    pub watchdog_enabled: GBoolean,
     pub remote_control: GBoolean,
     pub private_mode: GBoolean,
     pub cache_cap_mb: c_int,
@@ -135,7 +134,7 @@ const fn flag(key: &'static str, default: bool) -> Field {
 const REFERER_STRICT_ORIGIN_WHEN_CROSS: i32 = 2;
 const COOKIE_FIRST_PARTY: i32 = 1;
 
-const FIELDS: [Field; 40] = [
+const FIELDS: [Field; 39] = [
     text("home_url", "about:start"),
     text("user_agent", ""),
     text("compat_mode", "chrome"),
@@ -171,7 +170,6 @@ const FIELDS: [Field; 40] = [
     flag("local_storage_enabled", true),
     flag("cache_enabled", true),
     flag("tls_allow_insecure_override", false),
-    flag("watchdog_enabled", true),
     flag("remote_control", false),
     number("cache_cap_mb", Kind::Int, 256),
     number("js_eval_budget_ms", Kind::Int, 60000),
@@ -219,12 +217,11 @@ const REDUCED_MOTION_NAMES: [(&str, i32); 6] = [
     ("on", 2),
 ];
 
-const DISABLE_ENV: [(&str, &str); 9] = [
+const DISABLE_ENV: [(&str, &str); 8] = [
     ("NS_NO_CACHE", "cache_enabled"),
     ("NS_NO_LOCAL_STORAGE", "local_storage_enabled"),
     ("NS_NO_IMAGES", "images_enabled"),
     ("NS_NO_JAVASCRIPT", "javascript_enabled"),
-    ("NS_NO_WATCHDOG", "watchdog_enabled"),
     ("NS_NO_HTTPS_FIRST", "https_first"),
     ("NS_NO_HARDEN_ALLOC", "harden_allocator"),
     ("NS_NO_PRELOAD_SCAN", "speculative_preload"),
@@ -280,7 +277,6 @@ impl NsConfig {
         local_storage_enabled: 0,
         cache_enabled: 0,
         tls_allow_insecure_override: 0,
-        watchdog_enabled: 0,
         remote_control: 0,
         private_mode: 0,
         cache_cap_mb: 0,
@@ -325,7 +321,6 @@ impl NsConfig {
             "local_storage_enabled" => Slot::Number(&mut self.local_storage_enabled),
             "cache_enabled" => Slot::Number(&mut self.cache_enabled),
             "tls_allow_insecure_override" => Slot::Number(&mut self.tls_allow_insecure_override),
-            "watchdog_enabled" => Slot::Number(&mut self.watchdog_enabled),
             "remote_control" => Slot::Number(&mut self.remote_control),
             "cache_cap_mb" => Slot::Number(&mut self.cache_cap_mb),
             "js_eval_budget_ms" => Slot::Number(&mut self.js_eval_budget_ms),
@@ -671,7 +666,6 @@ fn render_dump(config: &mut NsConfig, path: Option<&[u8]>, default_language: &[u
             "tls_allow_insecure_override = ",
             config.tls_allow_insecure_override,
         ),
-        ("watchdog_enabled      = ", config.watchdog_enabled),
         ("remote_control        = ", config.remote_control),
         ("private_mode          = ", config.private_mode),
     ] {

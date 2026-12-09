@@ -1961,7 +1961,6 @@ dependencies = [
  "southstar-texture",
  "southstar-threaddump",
  "southstar-video",
- "southstar-watchdog",
  "southstar-webaudio",
  "southstar-webcrypto",
  "southstar-webgl",
@@ -3570,7 +3569,6 @@ dependencies = [
  "southstar-threaddump",
  "southstar-unicode",
  "southstar-url",
- "southstar-watchdog",
 ]
 
 [[package]]
@@ -3667,15 +3665,6 @@ dependencies = [
  "southstar-av",
  "southstar-helper-ffi",
  "southstar-media-shm",
-]
-
-[[package]]
-name = "southstar-watchdog"
-version = "1.0.13-dev"
-dependencies = [
- "southstar-debuglog",
- "southstar-glib",
- "southstar-sandbox",
 ]
 
 [[package]]

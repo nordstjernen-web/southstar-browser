@@ -85,7 +85,6 @@ pub fn usage(version: &str) -> String {
             "  --single-process              run every tab's engine in the browser\n",
             "                                process\n",
             "  --enable-webgpu               allow WebGPU, where it is built in\n",
-            "  --no-watchdog                 run without the crash/hang supervisor\n",
             "\n",
             "Without a window (--headless):\n",
             "  --headless                    load the page without a window\n",

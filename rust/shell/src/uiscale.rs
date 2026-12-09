@@ -9,6 +9,7 @@ const MAX_SCALE: f64 = 4.0;
 
 static SCALE: OnceLock<f64> = OnceLock::new();
 
+#[cfg(windows)]
 pub fn fraction_gtk_leaves(display_scale: f64) -> f64 {
     if !(display_scale > 1.0 && display_scale <= 8.0) {
         return 1.0;

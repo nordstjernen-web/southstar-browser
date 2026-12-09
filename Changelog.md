@@ -3,6 +3,19 @@ Changelog:
 
 Southstar Browser 1.0.13-dev:
 ======
+* The watchdog is gone. Southstar no longer starts a second copy of itself
+  to restart the browser after a crash or hang, and it no longer saves the
+  open tabs every few seconds or reopens them after a crash. A launch that
+  follows a crash starts as usual, with the start page or the address given
+  on the command line, and says "Southstar crashed the last time it ran." in
+  the status bar. Each running browser, private ones included, holds a lock
+  on its own `instance-<id>.lock` file in `~/.config/southstar` (the local
+  application data folder on Windows) and deletes it when it exits
+  normally; a lock file that nobody holds was left by a run that crashed.
+  The `--no-watchdog` flag, the `NS_NO_WATCHDOG` variable, the
+  `watchdog_enabled` setting and the watchdog row in the task manager are
+  removed; an old configuration file that still sets the key loads as
+  before.
 * Pages show sooner after they load. The settle step that runs after a
   page is built waited for three quiet 16 ms ticks, so even a page with
   nothing left to do took about 50 ms before its first frame. Once the

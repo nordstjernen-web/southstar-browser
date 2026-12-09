@@ -16,7 +16,6 @@ it turns the engine into running pages, in sandboxed processes.
 - **`headless`:** `southstar --headless`. Pages can be rendered to PNG, text
   or a layout dump, driven by scripted input, and run against
   web-platform-tests.
-- **`watchdog`:** the supervisor that restarts the browser on a crash or hang.
 - **`ffi`:** the gathering point that links every engine module into one
   binary.
 

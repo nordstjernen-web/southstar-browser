@@ -1,4 +1,4 @@
-//! Southstar — the GtkApplication: startup, session recovery and the cache sweep around a run.
+//! Southstar — the GtkApplication: startup, crash detection and the cache sweep around a run.
 //!
 //! Copyright 2026 Andreas Røsdal
 //! SPDX-License-Identifier: LicenseRef-NSL-1.0 OR GPL-3.0-or-later
@@ -16,6 +16,7 @@ use super::appmain::{dirname, self_exe_str, setenv};
 use super::gtk::{build_filename, cstring, tr};
 use super::procview_media::ns_proc_video_helper_available;
 use super::window;
+use crate::instance::InstanceLock;
 use crate::window as rules;
 
 #[cfg(any(target_os = "linux", target_os = "android"))]
@@ -40,10 +41,9 @@ fn initial_size() -> Option<(c_int, c_int)> {
 }
 
 struct Context {
-    url: Option<CString>,
-    session_path: Option<CString>,
-    recover: bool,
+    url: CString,
     private_mode: bool,
+    previous_run_crashed: bool,
 }
 
 fn install_icon_search_paths() {
@@ -84,17 +84,6 @@ fn use_c_numeric_locale() {
     unsafe { gtk::setlocale(LC_NUMERIC, c"C".as_ptr()) };
 }
 
-fn recovered_session(path: &CStr) -> Vec<CString> {
-    let Some(contents) = southstar_glib::file_get_contents(path.to_bytes()) else {
-        return Vec::new();
-    };
-    let text = contents.split(|&c| c == 0).next().unwrap_or_default();
-    text.split(|&c| c == b'\n')
-        .filter(|line| rules::session_url_recoverable(line))
-        .map(cstring)
-        .collect()
-}
-
 fn on_activate(ctx: &Context, app: &Application) {
     use_c_numeric_locale();
     install_icon_search_paths();
@@ -103,29 +92,12 @@ fn on_activate(ctx: &Context, app: &Application) {
     super::macos_dock::set_dock_icon();
     install_chrome_css();
     let pw = window::proc_window_new(app, initial_size());
-    *pw.session_path.borrow_mut() = ctx.session_path.clone();
     pw.present();
     pw.apply_scheme();
-
-    let mut opened = false;
-    if ctx.recover
-        && let Some(path) = &ctx.session_path
-    {
-        for url in recovered_session(path) {
-            pw.add_tab(&url, !opened);
-            opened = true;
-        }
-        if opened {
-            pw.status(tr(
-                c"Recovered the previous session after an unexpected exit",
-            ));
-        }
+    pw.add_tab_full(&ctx.url, true, ctx.private_mode);
+    if ctx.previous_run_crashed {
+        pw.notice(tr(c"Southstar crashed the last time it ran."));
     }
-    if !opened {
-        let url = ctx.url.as_deref().unwrap_or(c"about:start");
-        pw.add_tab_full(url, true, ctx.private_mode);
-    }
-    pw.start_session_timer();
     super::remotectl::init();
 }
 
@@ -199,12 +171,7 @@ fn clear_http_caches(at_exit: bool) {
     }
 }
 
-pub(super) fn ns_procapp_run(
-    startup_url: &CStr,
-    session_path: Option<&CStr>,
-    recover: bool,
-    private_mode: bool,
-) -> c_int {
+pub(super) fn ns_procapp_run(startup_url: &CStr, private_mode: bool) -> c_int {
     if ns_proc_video_helper_available() {
         setenv(c"NS_VIDEO_HELPER", c"1");
     }
@@ -213,15 +180,18 @@ pub(super) fn ns_procapp_run(
     if !private_mode {
         southstar_history::init();
     }
+    let instance = InstanceLock::acquire();
     let ctx = Context {
-        url: Some(startup_url.to_owned()),
-        session_path: session_path.map(CStr::to_owned),
-        recover,
+        url: startup_url.to_owned(),
         private_mode,
+        previous_run_crashed: instance.as_ref().is_some_and(|(_, crashed)| *crashed),
     };
     let app = Application::new(rules::APP_ID, southstar_gtk::APPLICATION_NON_UNIQUE);
     app.connect_activate(move |app| on_activate(&ctx, app));
     let status = app.run();
+    if let Some((lock, _)) = instance {
+        lock.release();
+    }
     super::remotectl::shutdown();
     drop(app);
     southstar_history::shutdown();
