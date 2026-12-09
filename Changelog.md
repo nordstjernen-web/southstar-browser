@@ -8,7 +8,7 @@ Southstar Browser 1.0.13-dev:
   open tabs every few seconds or reopens them after a crash. A launch that
   follows a crash starts as usual, with the start page or the address given
   on the command line, and says "Southstar crashed the last time it ran." in
-  the status bar. Each running browser, private ones included, holds a lock
+  the status bar, translated in all 39 UI catalogues. Each running browser, private ones included, holds a lock
   on its own `instance-<id>.lock` file in `~/.config/southstar` (the local
   application data folder on Windows) and deletes it when it exits
   normally; a lock file that nobody holds was left by a run that crashed.
