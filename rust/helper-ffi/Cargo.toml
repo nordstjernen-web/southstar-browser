@@ -13,8 +13,8 @@ homepage.workspace = true
 path = "src/lib.rs"
 
 [dependencies]
-southstar-http = { path = "../http", version = "=1.0.13" }
-southstar-sandbox = { path = "../sandbox", version = "=1.0.13" }
+southstar-http = { path = "../http", version = "=1.0.14-dev" }
+southstar-sandbox = { path = "../sandbox", version = "=1.0.14-dev" }
 
 [features]
 seccomp = ["southstar-sandbox/seccomp"]

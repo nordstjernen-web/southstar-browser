@@ -10,26 +10,26 @@ repository.workspace = true
 homepage.workspace = true
 
 [dependencies]
-southstar-psl = { path = "../psl", version = "=1.0.13" }
-southstar-unicode = { path = "../unicode", version = "=1.0.13" }
-southstar-mime = { path = "../mime", version = "=1.0.13" }
-southstar-about-style = { path = "../about-style", version = "=1.0.13" }
-southstar-config = { path = "../config", version = "=1.0.13" }
-southstar-debuglog = { path = "../debuglog", version = "=1.0.13" }
-southstar-digest = { path = "../digest", version = "=1.0.13" }
-southstar-extensions = { path = "../extensions", version = "=1.0.13" }
-southstar-glib = { path = "../glib", version = "=1.0.13" }
-southstar-history = { path = "../history", version = "=1.0.13" }
-southstar-html-util = { path = "../html-util", version = "=1.0.13" }
-southstar-http = { path = "../http", version = "=1.0.13" }
-southstar-http-cache = { path = "../http-cache", version = "=1.0.13" }
-southstar-i18n = { path = "../i18n", version = "=1.0.13" }
-southstar-js-engine = { path = "../js-engine", version = "=1.0.13", default-features = false }
-southstar-netstore = { path = "../netstore", version = "=1.0.13" }
-southstar-netutil = { path = "../netutil", version = "=1.0.13" }
-southstar-sandbox = { path = "../sandbox", version = "=1.0.13" }
-southstar-url = { path = "../url", version = "=1.0.13" }
-southstar-pdf-viewer = { path = "../pdf-viewer", version = "=1.0.13" }
+southstar-psl = { path = "../psl", version = "=1.0.14-dev" }
+southstar-unicode = { path = "../unicode", version = "=1.0.14-dev" }
+southstar-mime = { path = "../mime", version = "=1.0.14-dev" }
+southstar-about-style = { path = "../about-style", version = "=1.0.14-dev" }
+southstar-config = { path = "../config", version = "=1.0.14-dev" }
+southstar-debuglog = { path = "../debuglog", version = "=1.0.14-dev" }
+southstar-digest = { path = "../digest", version = "=1.0.14-dev" }
+southstar-extensions = { path = "../extensions", version = "=1.0.14-dev" }
+southstar-glib = { path = "../glib", version = "=1.0.14-dev" }
+southstar-history = { path = "../history", version = "=1.0.14-dev" }
+southstar-html-util = { path = "../html-util", version = "=1.0.14-dev" }
+southstar-http = { path = "../http", version = "=1.0.14-dev" }
+southstar-http-cache = { path = "../http-cache", version = "=1.0.14-dev" }
+southstar-i18n = { path = "../i18n", version = "=1.0.14-dev" }
+southstar-js-engine = { path = "../js-engine", version = "=1.0.14-dev", default-features = false }
+southstar-netstore = { path = "../netstore", version = "=1.0.14-dev" }
+southstar-netutil = { path = "../netutil", version = "=1.0.14-dev" }
+southstar-sandbox = { path = "../sandbox", version = "=1.0.14-dev" }
+southstar-url = { path = "../url", version = "=1.0.14-dev" }
+southstar-pdf-viewer = { path = "../pdf-viewer", version = "=1.0.14-dev" }
 
 [features]
 avif = []

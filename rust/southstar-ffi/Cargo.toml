@@ -10,24 +10,24 @@ repository.workspace = true
 homepage.workspace = true
 
 [dependencies]
-southstar-browser = { path = "../browser", version = "=1.0.13" }
-southstar-canvas = { path = "../canvas", version = "=1.0.13" }
-southstar-css = { path = "../css", version = "=1.0.13" }
-southstar-font = { path = "../font", version = "=1.0.13" }
-southstar-glctx = { path = "../glctx", version = "=1.0.13" }
-southstar-headless = { path = "../headless", version = "=1.0.13" }
-southstar-image = { path = "../image", version = "=1.0.13" }
-southstar-image-decoders = { path = "../image-decoders", version = "=1.0.13" }
-southstar-js-page = { path = "../js-page", version = "=1.0.13" }
-southstar-js-runtime = { path = "../js-runtime", version = "=1.0.13" }
-southstar-mic = { path = "../mic", version = "=1.0.13" }
-southstar-net = { path = "../net", version = "=1.0.13" }
-southstar-pdf-viewer = { path = "../pdf-viewer", version = "=1.0.13" }
-southstar-renderer-host = { path = "../renderer-host", version = "=1.0.13" }
-southstar-sandbox = { path = "../sandbox", version = "=1.0.13" }
-southstar-spellcheck = { path = "../spellcheck", version = "=1.0.13" }
-southstar-text = { path = "../text", version = "=1.0.13" }
-southstar-video = { path = "../video", version = "=1.0.13" }
+southstar-browser = { path = "../browser", version = "=1.0.14-dev" }
+southstar-canvas = { path = "../canvas", version = "=1.0.14-dev" }
+southstar-css = { path = "../css", version = "=1.0.14-dev" }
+southstar-font = { path = "../font", version = "=1.0.14-dev" }
+southstar-glctx = { path = "../glctx", version = "=1.0.14-dev" }
+southstar-headless = { path = "../headless", version = "=1.0.14-dev" }
+southstar-image = { path = "../image", version = "=1.0.14-dev" }
+southstar-image-decoders = { path = "../image-decoders", version = "=1.0.14-dev" }
+southstar-js-page = { path = "../js-page", version = "=1.0.14-dev" }
+southstar-js-runtime = { path = "../js-runtime", version = "=1.0.14-dev" }
+southstar-mic = { path = "../mic", version = "=1.0.14-dev" }
+southstar-net = { path = "../net", version = "=1.0.14-dev" }
+southstar-pdf-viewer = { path = "../pdf-viewer", version = "=1.0.14-dev" }
+southstar-renderer-host = { path = "../renderer-host", version = "=1.0.14-dev" }
+southstar-sandbox = { path = "../sandbox", version = "=1.0.14-dev" }
+southstar-spellcheck = { path = "../spellcheck", version = "=1.0.14-dev" }
+southstar-text = { path = "../text", version = "=1.0.14-dev" }
+southstar-video = { path = "../video", version = "=1.0.14-dev" }
 
 [features]
 pdfjs = ["southstar-pdf-viewer/pdfjs"]

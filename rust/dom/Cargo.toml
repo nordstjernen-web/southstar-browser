@@ -10,13 +10,13 @@ repository.workspace = true
 homepage.workspace = true
 
 [dependencies]
-southstar-datetime = { path = "../datetime", version = "=1.0.13" }
-southstar-glib = { path = "../glib", version = "=1.0.13" }
-southstar-html-util = { path = "../html-util", version = "=1.0.13" }
-southstar-html5 = { path = "../html5", version = "=1.0.13" }
-southstar-numfmt = { path = "../numfmt", version = "=1.0.13" }
-southstar-unicode = { path = "../unicode", version = "=1.0.13" }
-southstar-url = { path = "../url", version = "=1.0.13" }
+southstar-datetime = { path = "../datetime", version = "=1.0.14-dev" }
+southstar-glib = { path = "../glib", version = "=1.0.14-dev" }
+southstar-html-util = { path = "../html-util", version = "=1.0.14-dev" }
+southstar-html5 = { path = "../html5", version = "=1.0.14-dev" }
+southstar-numfmt = { path = "../numfmt", version = "=1.0.14-dev" }
+southstar-unicode = { path = "../unicode", version = "=1.0.14-dev" }
+southstar-url = { path = "../url", version = "=1.0.14-dev" }
 
 [lints]
 workspace = true
