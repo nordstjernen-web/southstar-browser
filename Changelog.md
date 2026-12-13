@@ -3,6 +3,15 @@ Changelog:
 
 Southstar Browser 1.0.13-dev:
 ======
+* Windows: on a desktop where every program runs with administrator rights
+  (User Account Control turned off, or the built-in Administrator account),
+  Southstar now starts without them instead of stopping at the "running as
+  administrator" warning. It could only drop the rights by borrowing the
+  desktop shell's token, which is elevated too on such a system, or
+  unavailable while the Secondary Logon service is disabled. It now falls
+  back to a restricted copy of its own token: the Administrators group is
+  deny-only, the privileges are removed and the integrity level is medium,
+  as for a program started normally under User Account Control (#261).
 * The watchdog is gone. Southstar no longer starts a second copy of itself
   to restart the browser after a crash or hang, and it no longer saves the
   open tabs every few seconds or reopens them after a crash. A launch that
