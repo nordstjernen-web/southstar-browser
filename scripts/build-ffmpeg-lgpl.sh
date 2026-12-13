@@ -15,14 +15,14 @@
 # Prints the prefix on success; point pkg-config at "<prefix>/lib/pkgconfig".
 #
 # Env:
-#   FFMPEG_VERSION   release tag without the leading n (default 8.1.4)
+#   FFMPEG_VERSION   release tag without the leading n (default 9.1)
 #   NS_FFMPEG_NOASM  set to 1 to configure --disable-x86asm (no nasm needed)
 #   NS_FFMPEG_HOST   cross prefix passed as --cross-prefix (e.g. for mingw)
 #   FFMPEG_EXTRA_CONFIGURE  extra configure flags (target-os/arch on cross)
 set -euo pipefail
 
 PREFIX=${1:?usage: build-ffmpeg-lgpl.sh <install-prefix>}
-VER=${FFMPEG_VERSION:-8.1.4}
+VER=${FFMPEG_VERSION:-9.1}
 JOBS=${NS_BUILD_JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)}
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
@@ -30,7 +30,7 @@ trap 'rm -rf "$WORK"' EXIT
 log() { printf '[ffmpeg-lgpl] %s\n' "$*" >&2; }
 
 case "$VER" in
-    8.1.4) SHA256=ee4c6b542568921eb9bc2e9bdecb269df45223ed73e407bf8123dd0121aa5e9d ;;
+    9.1) SHA256=a7a5c7219a9232e2017f7584922b50e96c1d6d7b55737184f94e394a229d13c7 ;;
     *)     SHA256=${FFMPEG_SHA256:-} ;;
 esac
 [ -n "$SHA256" ] || { log "ERROR: no pinned checksum for FFmpeg ${VER}; set FFMPEG_SHA256"; exit 1; }
