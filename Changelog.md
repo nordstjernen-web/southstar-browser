@@ -1,7 +1,7 @@
 Changelog:
 ==Significant changes in each release:
 
-Southstar Browser 1.0.13-dev:
+Southstar Browser 1.0.13:
 ======
 * `Intl` and Southeast Asian line breaking run on ICU4X 2.4 (from 2.3), with
   locale data from CLDR 49 and Unicode 18. Boa's data provider crate pins
