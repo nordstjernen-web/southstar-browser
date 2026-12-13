@@ -29,7 +29,7 @@ Boa's `main` requires Rust 1.100, as Southstar does.
 were forked for syntax that 0.22 does not parse, `boa_gc` for the cost of
 its thread-locals on Windows, and `boa_string` for rope strings. `boa_interner` is unchanged; it is
 forked only because it depends on `boa_gc` and `boa_string`, and the
-published crates can't patch it. `boa_macros` and the other Boa crates come
+published crates can't patch it. `boa_icu_provider` is forked for its data (see "ICU4X data"). `boa_macros` and the other Boa crates come
 from crates.io at the same version, and `rust/js-engine` is the only crate that depends on Boa.
 
 The aim is a fork whose difference from upstream stays small and readable,
@@ -37,6 +37,32 @@ so a Boa release, and above all a security fix, can be taken by re-applying
 the patch rather than by merging. Besides the embedder hooks, the fork
 carries the ECMAScript features test262 covers that Boa 0.22 lacks or gets
 wrong (see "Conformance work" below); each one is a candidate for upstream.
+
+## ICU4X data
+
+`Intl` reads its locale data from `boa_icu_provider`, a crate that is twelve
+data blobs and the code that loads them. A blob is only valid for the ICU4X
+minor version that wrote it, so the crate pins that version, and Boa 0.22 and
+its `main` branch pin ICU4X 2.3. To run on ICU4X **2.4** the crate is forked
+too, as `third_party/boa_icu_provider` (`southstar-boa-icu-provider`): its
+`src/` is the 0.22.0 release unchanged, its pins say `~2.4.0`, and `data/`
+(13 MB) was regenerated with ICU4X 2.4 from CLDR 49, Unicode 18 and ICU 79.
+The engine needed no source change for 2.4. `boa-fork-diff.py` does not cover
+this crate.
+
+`third_party/boa_icu_provider/gen` is Boa's `tools/gen-icu4x-data` with the
+same pins. To move to another ICU4X release, change the `~2.4.0` pins in
+`gen/Cargo.toml`, the provider, `boa_engine`, `boa_parser` and `rust/text`,
+then:
+
+```sh
+cd third_party/boa_icu_provider/gen && cargo run --release   # downloads CLDR, UCD and ICU data, rewrites ../data
+cargo update
+southstar-jsshell test262 --root ~/test262 intl402 built-ins/Temporal
+```
+
+When Boa itself moves to the same ICU4X release, drop this fork and take
+`boa_icu_provider` from crates.io again.
 
 ## Seeing the difference
 
