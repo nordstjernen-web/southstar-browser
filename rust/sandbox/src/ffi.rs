@@ -987,6 +987,59 @@ mod windows {
     }
 
     #[repr(C)]
+    struct SidAndAttributes {
+        sid: *mut c_void,
+        attributes: u32,
+    }
+
+    #[repr(C)]
+    struct TokenUser {
+        user: SidAndAttributes,
+        sid: [u8; 68],
+    }
+
+    struct Sid(*mut c_void);
+
+    impl Sid {
+        fn new(authority: u8, sub_authorities: &[u32]) -> Option<Sid> {
+            let authority = SidAuthority {
+                value: [0, 0, 0, 0, 0, authority],
+            };
+            let sub = |index: usize| sub_authorities.get(index).copied().unwrap_or(0);
+            let mut sid = ptr::null_mut();
+            // SAFETY: authority is a live SID_IDENTIFIER_AUTHORITY, the count is at most the two sub-authorities passed, and sid is a writable local for the new SID.
+            let allocated = unsafe {
+                AllocateAndInitializeSid(
+                    &authority,
+                    sub_authorities.len().min(2) as u8,
+                    sub(0),
+                    sub(1),
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    &mut sid,
+                )
+            } != 0;
+            allocated.then_some(Sid(sid))
+        }
+    }
+
+    impl Drop for Sid {
+        fn drop(&mut self) {
+            // SAFETY: Sid only wraps a SID from AllocateAndInitializeSid, freed exactly once here.
+            unsafe { FreeSid(self.0) };
+        }
+    }
+
+    enum Spawn {
+        WithToken,
+        AsUser,
+    }
+
+    #[repr(C)]
     struct StartupInfo {
         cb: u32,
         reserved: *mut u16,
@@ -1042,6 +1095,44 @@ mod windows {
             length: u32,
             returned: *mut u32,
         ) -> c_int;
+        fn SetTokenInformation(
+            token: Handle,
+            class: c_int,
+            info: *const c_void,
+            length: u32,
+        ) -> c_int;
+        fn CreateRestrictedToken(
+            token: Handle,
+            flags: u32,
+            disable_count: u32,
+            disable: *const SidAndAttributes,
+            delete_count: u32,
+            delete: *const c_void,
+            restrict_count: u32,
+            restrict: *const SidAndAttributes,
+            new_token: *mut Handle,
+        ) -> c_int;
+        fn GetLengthSid(sid: *mut c_void) -> u32;
+        fn InitializeAcl(acl: *mut c_void, length: u32, revision: u32) -> c_int;
+        fn AddAccessAllowedAce(
+            acl: *mut c_void,
+            revision: u32,
+            access: u32,
+            sid: *mut c_void,
+        ) -> c_int;
+        fn CreateProcessAsUserW(
+            token: Handle,
+            application: *const u16,
+            command_line: *mut u16,
+            process_attributes: *mut c_void,
+            thread_attributes: *mut c_void,
+            inherit_handles: c_int,
+            creation_flags: u32,
+            environment: *mut c_void,
+            current_directory: *const u16,
+            startup: *const StartupInfo,
+            information: *mut ProcessInformation,
+        ) -> c_int;
         fn CreateProcessWithTokenW(
             token: Handle,
             logon_flags: u32,
@@ -1070,6 +1161,7 @@ mod windows {
     #[link(name = "kernel32")]
     unsafe extern "system" {
         fn OpenProcess(access: u32, inherit: c_int, process_id: u32) -> Handle;
+        safe fn GetCurrentProcess() -> Handle;
         fn CloseHandle(handle: Handle) -> c_int;
         fn GetCommandLineW() -> *mut u16;
         fn lstrlenW(text: *const u16) -> c_int;
@@ -1081,6 +1173,10 @@ mod windows {
     unsafe extern "system" {
         fn BCryptGenRandom(algorithm: Handle, buffer: *mut u8, length: u32, flags: u32) -> i32;
     }
+
+    const SECURITY_NT_AUTHORITY: u8 = 5;
+    const BUILTIN_ADMINISTRATORS: [u32; 2] = [32, 544];
+    const LOCAL_SYSTEM: u32 = 18;
 
     fn wide(text: &str) -> Vec<u16> {
         text.encode_utf16().chain([0]).collect()
@@ -1100,42 +1196,27 @@ mod windows {
     }
 
     pub(super) fn is_elevated() -> bool {
-        const SECURITY_BUILTIN_DOMAIN_RID: u32 = 32;
-        const DOMAIN_ALIAS_RID_ADMINS: u32 = 544;
-        let authority = SidAuthority {
-            value: [0, 0, 0, 0, 0, 5],
-        };
-        let mut sid = ptr::null_mut();
-        // SAFETY: authority is a live SID_IDENTIFIER_AUTHORITY and sid a writable local for the new SID.
-        if unsafe {
-            AllocateAndInitializeSid(
-                &authority,
-                2,
-                SECURITY_BUILTIN_DOMAIN_RID,
-                DOMAIN_ALIAS_RID_ADMINS,
-                0,
-                0,
-                0,
-                0,
-                0,
-                0,
-                &mut sid,
-            )
-        } == 0
-        {
+        let Some(admins) = Sid::new(SECURITY_NT_AUTHORITY, &BUILTIN_ADMINISTRATORS) else {
             return false;
-        }
+        };
         let mut member = 0;
-        // SAFETY: sid is the SID just allocated, a null token means the calling thread's, and member is a writable local.
-        if unsafe { CheckTokenMembership(ptr::null_mut(), sid, &mut member) } == 0 {
-            member = 0;
-        }
-        // SAFETY: sid was allocated by AllocateAndInitializeSid above and is freed exactly once.
-        unsafe { FreeSid(sid) };
-        member != 0
+        // SAFETY: admins is a live SID, a null token means the calling thread's, and member is a writable local.
+        let checked = unsafe { CheckTokenMembership(ptr::null_mut(), admins.0, &mut member) };
+        checked != 0 && member != 0
     }
 
-    fn launch_with_token(user_token: Handle) -> bool {
+    fn set_environment(name: &str, value: &str) {
+        let name = wide(name);
+        let value = wide(value);
+        // SAFETY: name and value are NUL-terminated UTF-16 strings that outlive the call.
+        unsafe { SetEnvironmentVariableW(name.as_ptr(), value.as_ptr()) };
+    }
+
+    pub(super) fn allow_elevated_children() {
+        set_environment("NS_ALLOW_ROOT", "1");
+    }
+
+    fn launch(token: Handle, spawn: Spawn) -> bool {
         use std::os::windows::ffi::OsStrExt;
         let exe: Option<Vec<u16>> = std::env::current_exe()
             .ok()
@@ -1147,10 +1228,7 @@ mod windows {
         let length = unsafe { lstrlenW(source) } as usize + 1;
         // SAFETY: source holds length units including its NUL, all initialized, and is not modified while copied.
         let mut command = unsafe { core::slice::from_raw_parts(source, length) }.to_vec();
-        let name = wide("NS_DEELEVATED");
-        let value = wide("1");
-        // SAFETY: name and value are NUL-terminated UTF-16 strings that outlive the call.
-        unsafe { SetEnvironmentVariableW(name.as_ptr(), value.as_ptr()) };
+        set_environment("NS_DEELEVATED", "1");
         let startup = StartupInfo {
             cb: core::mem::size_of::<StartupInfo>() as u32,
             reserved: ptr::null_mut(),
@@ -1170,19 +1248,37 @@ mod windows {
             process_id: 0,
             thread_id: 0,
         };
-        // SAFETY: user_token is a live primary token, app is null or a NUL-terminated path, command a writable NUL-terminated copy of the command line, and startup and info are initialized locals the call does not keep.
-        let launched = unsafe {
-            CreateProcessWithTokenW(
-                user_token,
-                0,
-                app,
-                command.as_mut_ptr(),
-                0,
-                ptr::null_mut(),
-                ptr::null(),
-                &startup,
-                &mut info,
-            )
+        let launched = match spawn {
+            // SAFETY: token is a live primary token, app is null or a NUL-terminated path, command a writable NUL-terminated copy of the command line, and startup and info are initialized locals the call does not keep.
+            Spawn::WithToken => unsafe {
+                CreateProcessWithTokenW(
+                    token,
+                    0,
+                    app,
+                    command.as_mut_ptr(),
+                    0,
+                    ptr::null_mut(),
+                    ptr::null(),
+                    &startup,
+                    &mut info,
+                )
+            },
+            // SAFETY: token is a live primary token restricted from this process's own, app is null or a NUL-terminated path, command a writable NUL-terminated copy of the command line, the attribute, environment and directory pointers may be null, and startup and info are initialized locals the call does not keep.
+            Spawn::AsUser => unsafe {
+                CreateProcessAsUserW(
+                    token,
+                    app,
+                    command.as_mut_ptr(),
+                    ptr::null_mut(),
+                    ptr::null_mut(),
+                    1,
+                    0,
+                    ptr::null_mut(),
+                    ptr::null(),
+                    &startup,
+                    &mut info,
+                )
+            },
         } != 0;
         if launched {
             drop(Owned(info.process));
@@ -1191,7 +1287,7 @@ mod windows {
         launched
     }
 
-    pub(super) fn relaunch_deelevated() -> bool {
+    fn shell_user_token() -> Option<Owned> {
         const PROCESS_QUERY_INFORMATION: u32 = 0x0400;
         const TOKEN_ASSIGN_PRIMARY: u32 = 0x0001;
         const TOKEN_DUPLICATE: u32 = 0x0002;
@@ -1205,63 +1301,190 @@ mod windows {
         // SAFETY: GetShellWindow has no preconditions and touches no caller memory.
         let shell = unsafe { GetShellWindow() };
         if shell.is_null() {
-            return false;
+            return None;
         }
         let mut shell_pid = 0;
         // SAFETY: shell is a window handle, which may go stale without harm, and shell_pid a writable local.
         unsafe { GetWindowThreadProcessId(shell, &mut shell_pid) };
         if shell_pid == 0 {
-            return false;
+            return None;
         }
         // SAFETY: OpenProcess takes plain access flags and a process id and touches no caller memory.
         let shell_process = unsafe { OpenProcess(PROCESS_QUERY_INFORMATION, 0, shell_pid) };
         if shell_process.is_null() {
-            return false;
+            return None;
         }
         let shell_process = Owned(shell_process);
-        let mut relaunched = false;
         let mut shell_token = ptr::null_mut();
         // SAFETY: shell_process is a live process handle opened with query access and shell_token a writable local.
-        if unsafe { OpenProcessToken(shell_process.0, TOKEN_DUPLICATE, &mut shell_token) } != 0 {
-            let shell_token = Owned(shell_token);
-            let mut user_token = ptr::null_mut();
-            let access = TOKEN_QUERY
-                | TOKEN_ASSIGN_PRIMARY
-                | TOKEN_DUPLICATE
-                | TOKEN_ADJUST_DEFAULT
-                | TOKEN_ADJUST_SESSIONID;
-            // SAFETY: shell_token is a live token opened for duplication, a null attributes pointer is allowed, and user_token is a writable local.
-            if unsafe {
-                DuplicateTokenEx(
-                    shell_token.0,
-                    access,
-                    ptr::null_mut(),
-                    SECURITY_IMPERSONATION,
-                    TOKEN_PRIMARY,
-                    &mut user_token,
-                )
-            } != 0
-            {
-                let user_token = Owned(user_token);
-                let mut elevation = 0u32;
-                let mut got = 0;
-                // SAFETY: user_token is a live token with query access, and elevation is a writable 4-byte TOKEN_ELEVATION as the length says.
-                let shell_elevated = unsafe {
-                    GetTokenInformation(
-                        user_token.0,
-                        TOKEN_ELEVATION,
-                        (&raw mut elevation).cast(),
-                        4,
-                        &mut got,
-                    )
-                } != 0
-                    && elevation != 0;
-                if !shell_elevated {
-                    relaunched = launch_with_token(user_token.0);
-                }
+        if unsafe { OpenProcessToken(shell_process.0, TOKEN_DUPLICATE, &mut shell_token) } == 0 {
+            return None;
+        }
+        let shell_token = Owned(shell_token);
+        let mut user_token = ptr::null_mut();
+        let access = TOKEN_QUERY
+            | TOKEN_ASSIGN_PRIMARY
+            | TOKEN_DUPLICATE
+            | TOKEN_ADJUST_DEFAULT
+            | TOKEN_ADJUST_SESSIONID;
+        // SAFETY: shell_token is a live token opened for duplication, a null attributes pointer is allowed, and user_token is a writable local.
+        if unsafe {
+            DuplicateTokenEx(
+                shell_token.0,
+                access,
+                ptr::null_mut(),
+                SECURITY_IMPERSONATION,
+                TOKEN_PRIMARY,
+                &mut user_token,
+            )
+        } == 0
+        {
+            return None;
+        }
+        let user_token = Owned(user_token);
+        let mut elevation = 0u32;
+        let mut got = 0;
+        // SAFETY: user_token is a live token with query access, and elevation is a writable 4-byte TOKEN_ELEVATION as the length says.
+        let shell_elevated = unsafe {
+            GetTokenInformation(
+                user_token.0,
+                TOKEN_ELEVATION,
+                (&raw mut elevation).cast(),
+                4,
+                &mut got,
+            )
+        } != 0
+            && elevation != 0;
+        (!shell_elevated).then_some(user_token)
+    }
+
+    fn set_token(token: &Owned, class: c_int, info: *const c_void, length: usize) -> bool {
+        // SAFETY: token is a live token open for adjusting its defaults, and info points at length readable bytes laid out as class requires, which every caller passes from a live local.
+        unsafe { SetTokenInformation(token.0, class, info, length as u32) != 0 }
+    }
+
+    fn own_objects_as_user(token: &Owned) -> bool {
+        const TOKEN_USER: c_int = 1;
+        const TOKEN_OWNER: c_int = 4;
+        const TOKEN_DEFAULT_DACL: c_int = 6;
+        const ACL_REVISION: u32 = 2;
+        const GENERIC_ALL: u32 = 0x1000_0000;
+        let mut user = TokenUser {
+            user: SidAndAttributes {
+                sid: ptr::null_mut(),
+                attributes: 0,
+            },
+            sid: [0; 68],
+        };
+        let mut got = 0;
+        // SAFETY: token is a live token with query access, and user is a writable buffer of the length passed, large enough for a TOKEN_USER and the longest SID.
+        if unsafe {
+            GetTokenInformation(
+                token.0,
+                TOKEN_USER,
+                (&raw mut user).cast(),
+                core::mem::size_of::<TokenUser>() as u32,
+                &mut got,
+            )
+        } == 0
+        {
+            return false;
+        }
+        let Some(system) = Sid::new(SECURITY_NT_AUTHORITY, &[LOCAL_SYSTEM]) else {
+            return false;
+        };
+        let mut acl_storage = [0u32; 64];
+        let acl_bytes = core::mem::size_of_val(&acl_storage) as u32;
+        let acl = acl_storage.as_mut_ptr().cast::<c_void>();
+        // SAFETY: acl points at acl_bytes writable, DWORD-aligned bytes that outlive every use of the ACL below.
+        if unsafe { InitializeAcl(acl, acl_bytes, ACL_REVISION) } == 0 {
+            return false;
+        }
+        for sid in [user.user.sid, system.0] {
+            // SAFETY: acl is the ACL initialized above with room for both entries, and sid is a live SID: the user's inside the TokenUser buffer or the allocated LocalSystem one.
+            if unsafe { AddAccessAllowedAce(acl, ACL_REVISION, GENERIC_ALL, sid) } == 0 {
+                return false;
             }
         }
-        relaunched
+        let owner = user.user.sid;
+        set_token(
+            token,
+            TOKEN_OWNER,
+            (&raw const owner).cast(),
+            core::mem::size_of_val(&owner),
+        ) && set_token(
+            token,
+            TOKEN_DEFAULT_DACL,
+            (&raw const acl).cast(),
+            core::mem::size_of_val(&acl),
+        )
+    }
+
+    fn lower_to_medium_integrity(token: &Owned) -> bool {
+        const TOKEN_INTEGRITY_LEVEL: c_int = 25;
+        const SECURITY_MANDATORY_LABEL_AUTHORITY: u8 = 16;
+        const SECURITY_MANDATORY_MEDIUM_RID: u32 = 0x2000;
+        const SE_GROUP_INTEGRITY: u32 = 0x20;
+        let Some(medium) = Sid::new(
+            SECURITY_MANDATORY_LABEL_AUTHORITY,
+            &[SECURITY_MANDATORY_MEDIUM_RID],
+        ) else {
+            return false;
+        };
+        let label = SidAndAttributes {
+            sid: medium.0,
+            attributes: SE_GROUP_INTEGRITY,
+        };
+        // SAFETY: medium is a live SID allocated above.
+        let sid_bytes = unsafe { GetLengthSid(medium.0) } as usize;
+        set_token(
+            token,
+            TOKEN_INTEGRITY_LEVEL,
+            (&raw const label).cast(),
+            core::mem::size_of::<SidAndAttributes>() + sid_bytes,
+        )
+    }
+
+    fn restricted_own_token() -> Option<Owned> {
+        const MAXIMUM_ALLOWED: u32 = 0x0200_0000;
+        const DISABLE_MAX_PRIVILEGE: u32 = 0x1;
+        let mut own_token = ptr::null_mut();
+        // SAFETY: GetCurrentProcess is the always-valid pseudo handle of this process and own_token a writable local.
+        if unsafe { OpenProcessToken(GetCurrentProcess(), MAXIMUM_ALLOWED, &mut own_token) } == 0 {
+            return None;
+        }
+        let own_token = Owned(own_token);
+        let admins = Sid::new(SECURITY_NT_AUTHORITY, &BUILTIN_ADMINISTRATORS)?;
+        let deny_only = SidAndAttributes {
+            sid: admins.0,
+            attributes: 0,
+        };
+        let mut restricted = ptr::null_mut();
+        // SAFETY: own_token is a live token open for duplication, deny_only is the one live entry the count names, the privilege and restricting-SID lists are empty, and restricted is a writable local.
+        if unsafe {
+            CreateRestrictedToken(
+                own_token.0,
+                DISABLE_MAX_PRIVILEGE,
+                1,
+                &deny_only,
+                0,
+                ptr::null(),
+                0,
+                ptr::null(),
+                &mut restricted,
+            )
+        } == 0
+        {
+            return None;
+        }
+        let restricted = Owned(restricted);
+        (own_objects_as_user(&restricted) && lower_to_medium_integrity(&restricted))
+            .then_some(restricted)
+    }
+
+    pub(super) fn relaunch_deelevated() -> bool {
+        shell_user_token().is_some_and(|token| launch(token.0, Spawn::WithToken))
+            || restricted_own_token().is_some_and(|token| launch(token.0, Spawn::AsUser))
     }
 
     pub(super) fn ask_to_run_elevated(message: &str) -> bool {
@@ -1446,6 +1669,7 @@ pub fn refuse_root() -> bool {
         use std::io::Write;
         let _ = writeln!(std::io::stderr(), "southstar: {}", crate::ELEVATED_MESSAGE);
         if windows::ask_to_run_elevated(crate::ELEVATED_MESSAGE) {
+            windows::allow_elevated_children();
             warning("southstar: running as Administrator at the user's request");
             return true;
         }

@@ -3,6 +3,18 @@ Changelog:
 
 Southstar Browser 1.0.12-dev:
 ======
+* Windows: on a desktop where every program runs with administrator rights
+  (User Account Control turned off, or the built-in Administrator account),
+  Southstar now starts without them instead of stopping at the "running as
+  administrator" warning. It could only drop the rights by borrowing the
+  desktop shell's token, which is elevated too on such a system, or
+  unavailable while the Secondary Logon service is disabled. It now falls
+  back to a restricted copy of its own token: the Administrators group is
+  deny-only, the privileges are removed and the integrity level is medium,
+  as for a program started normally under User Account Control. Answering
+  "Yes" to the warning is also remembered for the session: the browser
+  process the watchdog starts asked the same question a second time, and
+  again after every restart (#261).
 * Dependencies updated to their newest compatible releases, among them
   rustls 0.23.47, wasmi 2.0.5, brotli-decompressor 6.4.1, image-webp 0.2.5
   and arrayvec 0.7.9. ICU4X stays at 2.3: boa_icu_provider 0.22, its

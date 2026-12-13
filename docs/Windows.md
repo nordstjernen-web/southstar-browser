@@ -342,10 +342,19 @@ so we don't ship a bundled copy there.
   shell's medium-integrity token (`CreateProcessWithTokenW`) and lets
   the elevated instance exit, so the browsing session runs unprivileged.
   It first checks the shell token is not itself elevated, so a fully
-  elevated session cannot loop. When de-elevation is not possible it
+  elevated session cannot loop. Where the shell is elevated too (User
+  Account Control turned off, the built-in Administrator account) or
+  that relaunch fails (it needs the Secondary Logon service), the
+  browser relaunches itself with a restricted copy of its own token
+  instead (`CreateRestrictedToken`, `CreateProcessAsUserW`):
+  Administrators becomes a deny-only group, every privilege but
+  `SeChangeNotifyPrivilege` is removed, the integrity level is lowered to
+  medium, and new objects are owned by and open to the user rather than
+  the Administrators group. When neither works it
   falls back to a plain-language `MessageBox` offering to quit (default)
-  or run as Administrator anyway. `NS_ALLOW_ROOT=1` bypasses all of
-  this, same as Linux.
+  or run as Administrator anyway; "Yes" sets `NS_ALLOW_ROOT=1` for the
+  processes the browser starts, so the watchdog's child does not ask
+  again. `NS_ALLOW_ROOT=1` bypasses all of this, same as Linux.
 - **Self-exe path** is resolved via `GetModuleFileNameW`, so
   Ctrl+N / target=_blank / middle-click correctly re-spawn the same
   binary path (no `/proc/self/exe` equivalent needed).
