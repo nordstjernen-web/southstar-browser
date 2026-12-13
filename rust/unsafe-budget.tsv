@@ -5,7 +5,6 @@ anim	0	0	0	0	0	0	0
 audio-helper	41	20	0	0	0	0	0
 av	81	44	0	0	0	0	0
 bidi	0	0	0	0	0	0	0
-bookmarks	0	0	0	0	0	0	0
 browser	116	1	79	0	0	0	0
 build	0	0	0	0	0	0	0
 bytecode-cache	0	0	0	0	0	0	0
@@ -83,7 +82,6 @@ js-node	0	0	0	0	0	0	0
 js-observers	0	0	0	0	0	0	0
 js-page	0	0	0	0	0	0	0
 js-perf	0	0	0	0	0	0	0
-js-realm	0	0	0	0	0	0	0
 js-reflect	0	0	0	0	0	0	0
 js-runtime	4	3	0	0	0	0	0
 js-services	4	3	0	0	0	0	0
@@ -97,7 +95,6 @@ js-wasm	2	0	0	0	0	0	0
 js-window	0	0	0	0	0	0	0
 js-workers	0	0	0	0	0	0	0
 jsshell	0	0	0	0	0	0	0
-keyfile	0	0	0	0	0	0	0
 launcher	17	17	0	0	0	0	0
 layout	0	0	0	0	0	0	0
 layout-block	0	0	0	0	0	0	0
@@ -158,7 +155,6 @@ webcrypto	104	118	0	0	0	0	0
 webgl	62	6	0	0	0	0	0
 webgpu	68	72	0	0	0	0	0
 websocket	0	0	0	0	0	0	0
-webvtt	0	0	0	0	0	0	0
 woff2	0	0	0	0	0	0	0
 xml	0	0	0	0	0	0	0
 xtask	0	0	0	0	0	0	0

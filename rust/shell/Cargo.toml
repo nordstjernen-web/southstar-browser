@@ -14,7 +14,6 @@ path = "src/lib.rs"
 
 [dependencies]
 southstar-unicode = { path = "../unicode", version = "=1.0.13-dev" }
-southstar-bookmarks = { path = "../bookmarks", version = "=1.0.13-dev" }
 southstar-browser = { path = "../browser", version = "=1.0.13-dev" }
 southstar-bytecode-cache = { path = "../bytecode-cache", version = "=1.0.13-dev" }
 southstar-cairo = { path = "../cairo", version = "=1.0.13-dev" }

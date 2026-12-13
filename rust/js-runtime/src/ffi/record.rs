@@ -1056,7 +1056,7 @@ pub(crate) fn new_frame_context(js: Option<Page>) -> ContextHandle {
     }
     fctx.with(|scope| {
         let global = scope.global();
-        southstar_js_realm::hide_shared_array_buffer(scope, &global);
+        scope.hide_shared_array_buffer(&global);
     });
     if let Some(frames) = record.frame_ctxs.borrow_mut().as_mut() {
         frames.push(fctx);

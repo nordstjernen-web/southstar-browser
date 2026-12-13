@@ -205,8 +205,9 @@ feature stabilized after 1.100.
   `String`/`Vec`/`Box` rather than `*mut c_char` and `g_malloc`) wherever the
   dependency graph allows, and keeps `extern "C"` for the real boundaries:
   `rust/capi/include/libsouthstar.h`, GTK/Cairo/Pango callbacks, FFmpeg, OpenSSL, SDL and
-  the other system libraries. A new crate is added to `rust/southstar-ffi`
-  (dependency plus `pub use`).
+  the other system libraries. A new crate is added to the workspace `members` in
+  `Cargo.toml`; `rust/southstar-ffi` lists only the crates whose cargo
+  features it forwards.
 - Southstar is published to crates.io, and `cargo install southstar`
   (`rust/southstar`) builds the browser from the published crates. The workspace's crates
   are not published one by one: `scripts/crates-io.py` merges them into the

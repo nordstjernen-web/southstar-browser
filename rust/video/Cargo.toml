@@ -23,7 +23,6 @@ southstar-plmpeg = { path = "../plmpeg", version = "=1.0.13-dev" }
 southstar-style = { path = "../style", version = "=1.0.13-dev" }
 southstar-texture = { path = "../texture", version = "=1.0.13-dev" }
 southstar-url = { path = "../url", version = "=1.0.13-dev" }
-southstar-webvtt = { path = "../webvtt", version = "=1.0.13-dev" }
 
 [features]
 libav = ["dep:southstar-av"]

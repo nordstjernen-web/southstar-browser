@@ -9,6 +9,7 @@ pub mod binding;
 pub mod class;
 mod events;
 pub(crate) mod ffi;
+mod keyfile;
 mod store;
 
 pub use ffi::free_deferred_events;

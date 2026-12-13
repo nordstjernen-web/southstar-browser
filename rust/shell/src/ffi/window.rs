@@ -11,7 +11,7 @@ use std::ffi::CString;
 use std::rc::{Rc, Weak};
 use std::sync::{Arc, OnceLock};
 
-use southstar_bookmarks::Bookmarks;
+use crate::bookmarks::Bookmarks;
 use southstar_config::NsConfig;
 use southstar_glib::{self as glib, SourceId};
 use southstar_gtk::{self as gtk, Object, SignalHandlerId, Widget};

@@ -34,7 +34,6 @@ southstar-js-lifecycle = { path = "../js-lifecycle", version = "=1.0.13-dev" }
 southstar-js-media = { path = "../js-media", version = "=1.0.13-dev" }
 southstar-js-node = { path = "../js-node", version = "=1.0.13-dev" }
 southstar-js-perf = { path = "../js-perf", version = "=1.0.13-dev" }
-southstar-js-realm = { path = "../js-realm", version = "=1.0.13-dev" }
 southstar-js-reflect = { path = "../js-reflect", version = "=1.0.13-dev" }
 southstar-js-runtime = { path = "../js-runtime", version = "=1.0.13-dev" }
 southstar-js-services = { path = "../js-services", version = "=1.0.13-dev" }

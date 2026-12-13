@@ -8,11 +8,11 @@ use std::ffi::CString;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
+use crate::keyfile;
 use southstar_dom::Node;
 use southstar_glib as glib;
 use southstar_js_engine::{Scope, Value};
 use southstar_js_runtime::api;
-use southstar_keyfile as keyfile;
 
 use crate::store::{Area, Items, Snapshot};
 use crate::{Page, binding, class, events};
