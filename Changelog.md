@@ -3,6 +3,15 @@ Changelog:
 
 Southstar Browser 1.0.13-dev:
 ======
+* The workspace is smaller. `rust/southstar-ffi` no longer lists and
+  re-exports every engine crate: it dated from the C port, when it anchored
+  each crate's exported C symbols, and now names only the 18 crates whose
+  cargo features it forwards, so a new crate is no longer registered there.
+  Four crates with one small job each are folded into their users and the
+  workspace has 158 crates instead of 162: the localStorage key-file format
+  is a module of `rust/js-storage`, WebVTT cue parsing of `rust/video`,
+  bookmarks storage of `rust/shell`, and hiding `SharedArrayBuffer` is a
+  method of the engine layer's `Scope`.
 * Dependencies updated within their version ranges: rustls 0.23.49, ml-kem
   0.3.8, wasmi 2.0.6, indexmap 2.15.0, serde 1.0.230, serde_json 1.0.157, cc
   1.14.0 and their companions. The FFmpeg bundled with the Windows and macOS

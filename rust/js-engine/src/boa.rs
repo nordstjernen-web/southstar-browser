@@ -698,6 +698,10 @@ impl Scope<'_> {
             .map_err(|e| self.error(e))
     }
 
+    pub fn hide_shared_array_buffer(&mut self, global: &Value) {
+        let _ = self.delete(global, "SharedArrayBuffer");
+    }
+
     pub fn call(&mut self, function: &Value, this: &Value, args: &[Value]) -> Result<Value, Value> {
         let Some(callable) = function.0.as_callable() else {
             return Err(self.type_error("not a function"));

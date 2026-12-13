@@ -141,7 +141,7 @@ fn install_global(js: Js, scope: &mut Scope<'_>, setup: &WorkerSetup<'_>, origin
     southstar_js_intl::install(scope, &global);
     southstar_js_compression::nsr_compression_install(scope, &global);
     let _ = scope.set(&global, "crossOriginIsolated", Value::boolean(false));
-    southstar_js_realm::hide_shared_array_buffer(scope, &global);
+    scope.hide_shared_array_buffer(&global);
     bind_constructor(
         scope,
         &global,

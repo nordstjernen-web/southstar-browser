@@ -51,9 +51,9 @@ members = ["woff2"]
 [southstar-platform]
 description = "Southstar's platform layer: GLib, cairo, SQLite, configuration, sandboxing, IPC, shared memory and other system bindings"
 members = [
-    "glib", "cairo", "sqlite", "config", "debuglog", "digest", "keyfile", "mat4", "numfmt",
+    "glib", "cairo", "sqlite", "config", "debuglog", "digest", "mat4", "numfmt",
     "datetime", "texture", "i18n", "spellcheck", "netutil", "sandbox", "glctx", "mic",
-    "threaddump", "ipc", "media-shm", "helper-ffi", "about-style", "mime", "raster", "webvtt", "bookmarks",
+    "threaddump", "ipc", "media-shm", "helper-ffi", "about-style", "mime", "raster",
 ]
 
 [southstar-dom]

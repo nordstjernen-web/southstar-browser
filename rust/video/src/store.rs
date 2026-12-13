@@ -10,10 +10,10 @@ use std::collections::HashMap;
 use std::ffi::CString;
 use std::rc::{Rc, Weak};
 
+use crate::webvtt::{self, Cue};
 use southstar_dom::{Node, WeakNode};
 use southstar_glib::{self as glib, GBoolean};
 use southstar_layout::{BoxRef, MediaHandle};
-use southstar_webvtt::Cue;
 
 use crate::ffi::{self, Player, Response, Texture, decode_image};
 use crate::{Cache, FetchKind, Sink};
@@ -573,7 +573,7 @@ impl BoxVideo {
     pub fn active_cue_text(self) -> Option<Vec<u8>> {
         self.read(|v| {
             let cues = v.cues.as_ref()?;
-            let cue = southstar_webvtt::active(&cues.0, v.cur_time)?;
+            let cue = webvtt::active(&cues.0, v.cur_time)?;
             Some(cue.text.to_bytes().to_vec())
         })
     }

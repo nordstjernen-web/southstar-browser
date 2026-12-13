@@ -87,7 +87,7 @@ pub(crate) fn install_event_handler_props(scope: &mut Scope<'_>, global: &Value)
 }
 
 pub(crate) fn hide_shared_array_buffer(scope: &mut Scope<'_>, global: &Value) {
-    southstar_js_realm::hide_shared_array_buffer(scope, global);
+    scope.hide_shared_array_buffer(global);
 }
 
 pub(crate) fn install_intl(scope: &mut Scope<'_>, global: &Value) {

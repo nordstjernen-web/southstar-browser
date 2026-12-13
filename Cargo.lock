@@ -1570,13 +1570,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "southstar-bookmarks"
-version = "1.0.13-dev"
-dependencies = [
- "southstar-glib",
-]
-
-[[package]]
 name = "southstar-browser"
 version = "1.0.13-dev"
 dependencies = [
@@ -1852,124 +1845,24 @@ dependencies = [
 name = "southstar-ffi"
 version = "1.0.13-dev"
 dependencies = [
- "southstar-about-style",
- "southstar-anim",
- "southstar-bookmarks",
  "southstar-browser",
- "southstar-bytecode-cache",
- "southstar-camera",
  "southstar-canvas",
- "southstar-config",
- "southstar-csp",
  "southstar-css",
- "southstar-css-prop-syntax",
- "southstar-datetime",
- "southstar-debuglog",
- "southstar-engine",
- "southstar-eventsource",
- "southstar-extensions",
  "southstar-font",
- "southstar-forms",
  "southstar-glctx",
- "southstar-glib",
  "southstar-headless",
- "southstar-history",
- "southstar-html-parser",
- "southstar-html-util",
- "southstar-http-cache",
- "southstar-i18n",
- "southstar-idb",
  "southstar-image",
  "southstar-image-decoders",
- "southstar-ipc",
- "southstar-js-attrs",
- "southstar-js-bind",
- "southstar-js-brand",
- "southstar-js-clone",
- "southstar-js-collections",
- "southstar-js-compression",
- "southstar-js-crypto",
- "southstar-js-cssom",
- "southstar-js-custom-elements",
- "southstar-js-dispatch",
- "southstar-js-document",
- "southstar-js-dom-factory",
- "southstar-js-elements",
- "southstar-js-events",
- "southstar-js-focus",
- "southstar-js-fonts",
- "southstar-js-forms",
- "southstar-js-frames",
- "southstar-js-geometry",
- "southstar-js-html",
- "southstar-js-images",
- "southstar-js-input",
- "southstar-js-interfaces",
- "southstar-js-intl",
- "southstar-js-lifecycle",
- "southstar-js-loader",
- "southstar-js-media",
- "southstar-js-mutation",
- "southstar-js-net",
- "southstar-js-node",
- "southstar-js-observers",
  "southstar-js-page",
- "southstar-js-perf",
- "southstar-js-realm",
- "southstar-js-reflect",
  "southstar-js-runtime",
- "southstar-js-services",
- "southstar-js-shadow",
- "southstar-js-storage",
- "southstar-js-text",
- "southstar-js-top-layer",
- "southstar-js-traversal",
- "southstar-js-url",
- "southstar-js-wasm",
- "southstar-js-window",
- "southstar-js-workers",
- "southstar-layout",
- "southstar-layout-block",
- "southstar-layout-build",
- "southstar-layout-content",
- "southstar-layout-flex",
- "southstar-layout-float",
- "southstar-layout-grid",
- "southstar-layout-hit",
- "southstar-layout-inline",
- "southstar-layout-position",
- "southstar-layout-query",
- "southstar-layout-sizing",
- "southstar-layout-table",
- "southstar-layout-tree",
- "southstar-mat4",
- "southstar-mathml",
- "southstar-mcp",
  "southstar-mic",
  "southstar-net",
- "southstar-netutil",
- "southstar-paint",
  "southstar-pdf-viewer",
- "southstar-print",
- "southstar-render",
- "southstar-renderer-client",
  "southstar-renderer-host",
- "southstar-safebrowsing",
  "southstar-sandbox",
- "southstar-selection",
  "southstar-spellcheck",
- "southstar-svg",
  "southstar-text",
- "southstar-texture",
- "southstar-threaddump",
  "southstar-video",
- "southstar-webaudio",
- "southstar-webcrypto",
- "southstar-webgl",
- "southstar-webgpu",
- "southstar-websocket",
- "southstar-woff2",
- "southstar-xml",
 ]
 
 [[package]]
@@ -2590,7 +2483,6 @@ dependencies = [
  "southstar-js-media",
  "southstar-js-node",
  "southstar-js-perf",
- "southstar-js-realm",
  "southstar-js-reflect",
  "southstar-js-runtime",
  "southstar-js-services",
@@ -2829,13 +2721,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "southstar-js-realm"
-version = "1.0.13-dev"
-dependencies = [
- "southstar-js-engine",
-]
-
-[[package]]
 name = "southstar-js-reflect"
 version = "1.0.13-dev"
 dependencies = [
@@ -2869,7 +2754,6 @@ dependencies = [
  "southstar-js-crypto",
  "southstar-js-engine",
  "southstar-js-intl",
- "southstar-js-realm",
  "southstar-js-wasm",
  "southstar-layout",
  "southstar-net",
@@ -2920,7 +2804,7 @@ dependencies = [
  "southstar-glib",
  "southstar-js-engine",
  "southstar-js-runtime",
- "southstar-keyfile",
+ "southstar-unicode",
  "southstar-url",
 ]
 
@@ -3041,13 +2925,6 @@ version = "1.0.13-dev"
 dependencies = [
  "southstar-js-engine",
  "southstar-js-intl",
-]
-
-[[package]]
-name = "southstar-keyfile"
-version = "1.0.13-dev"
-dependencies = [
- "southstar-unicode",
 ]
 
 [[package]]
@@ -3539,7 +3416,6 @@ dependencies = [
 name = "southstar-shell"
 version = "1.0.13-dev"
 dependencies = [
- "southstar-bookmarks",
  "southstar-browser",
  "southstar-bytecode-cache",
  "southstar-cairo",
@@ -3657,7 +3533,6 @@ dependencies = [
  "southstar-texture",
  "southstar-unicode",
  "southstar-url",
- "southstar-webvtt",
 ]
 
 [[package]]
@@ -3718,10 +3593,6 @@ dependencies = [
  "southstar-net",
  "southstar-unicode",
 ]
-
-[[package]]
-name = "southstar-webvtt"
-version = "1.0.13-dev"
 
 [[package]]
 name = "southstar-woff2"

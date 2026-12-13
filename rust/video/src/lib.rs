@@ -10,6 +10,7 @@ mod ffi;
 mod media;
 mod mse;
 mod store;
+mod webvtt;
 
 use core::ffi::CStr;
 use std::collections::{HashMap, HashSet};
@@ -404,7 +405,7 @@ pub fn fetched(cache: &mut Cache, v: &mut NsVideo, kind: FetchKind, resp: &Respo
         }
         FetchKind::Track => {
             if let Some(body) = bounded {
-                v.cues = Some(Box::new(Cues(southstar_webvtt::parse(body))));
+                v.cues = Some(Box::new(Cues(webvtt::parse(body))));
             }
         }
     }
