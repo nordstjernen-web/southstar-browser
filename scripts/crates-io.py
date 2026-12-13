@@ -43,7 +43,7 @@ def ident(name):
 
 class Plan:
     def __init__(self):
-        output = subprocess.run([CARGO, "metadata", "--format-version", "1", "--locked"],
+        output = subprocess.run([CARGO, "metadata", "--format-version", "1", "--locked", "--all-features"],
                                 cwd=ROOT, check=True, capture_output=True, text=True).stdout
         metadata = json.loads(output)
         config = tomllib.loads(GROUPS.read_text(encoding="utf-8"))
