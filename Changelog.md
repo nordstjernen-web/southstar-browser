@@ -3,6 +3,10 @@ Changelog:
 
 Southstar Browser 1.0.13-dev:
 ======
+* Dependencies updated within their version ranges: rustls 0.23.49, ml-kem
+  0.3.8, wasmi 2.0.6, indexmap 2.15.0, serde 1.0.230, serde_json 1.0.157, cc
+  1.14.0 and their companions. The FFmpeg bundled with the Windows and macOS
+  packages moves from 8.1.3 to 8.1.4.
 * Windows: on a desktop where every program runs with administrator rights
   (User Account Control turned off, or the built-in Administrator account),
   Southstar now starts without them instead of stopping at the "running as
