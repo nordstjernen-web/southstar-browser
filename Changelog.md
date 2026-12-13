@@ -3,6 +3,10 @@ Changelog:
 
 Southstar Browser 1.0.13-dev:
 ======
+* `Intl` and Southeast Asian line breaking run on ICU4X 2.4 (from 2.3), with
+  locale data from CLDR 49 and Unicode 18. Boa's data provider crate pins
+  ICU4X 2.3, so it is forked as `third_party/boa_icu_provider` with its data
+  regenerated; `docs/boa-fork.md` says how.
 * The workspace is smaller. `rust/southstar-ffi` no longer lists and
   re-exports every engine crate: it dated from the C port, when it anchored
   each crate's exported C symbols, and now names only the 18 crates whose

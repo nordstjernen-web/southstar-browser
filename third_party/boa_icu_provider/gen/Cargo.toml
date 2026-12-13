@@ -1,0 +1,26 @@
+[package]
+name = "gen-icu4x-data"
+description = "Regenerates ../data for the ICU4X version pinned below; run with cargo run --release in this directory"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+icu_provider_export = { version = "~2.4.0", default-features = false, features = ["blob_exporter", "rayon"] }
+icu_provider_source = { version = "~2.4.0", default-features = false, features = ["networking", "use_wasm", "unstable"] }
+log = "0.4"
+simple_logger = "5"
+icu_casemap = { version = "~2.4.0", default-features = false, features = ["datagen"] }
+icu_collator = { version = "~2.4.0", default-features = false, features = ["datagen"] }
+icu_datetime = { version = "~2.4.0", default-features = false, features = ["datagen", "unstable"] }
+icu_time = { version = "~2.4.0", default-features = false, features = ["datagen"] }
+icu_decimal = { version = "~2.4.0", default-features = false, features = ["datagen", "unstable"] }
+icu_list = { version = "~2.4.0", default-features = false, features = ["datagen"] }
+icu_locale = { version = "~2.4.0", default-features = false, features = ["datagen"] }
+icu_normalizer = { version = "~2.4.0", default-features = false, features = ["datagen"] }
+icu_plurals = { version = "~2.4.0", default-features = false, features = ["datagen", "unstable"] }
+icu_segmenter = { version = "~2.4.0", default-features = false, features = ["datagen"] }
+icu_locale_fallback = { version = "~2.4.0", default-features = false, features = ["datagen"] }
+icu_calendar = { version = "~2.4.0", default-features = false, features = ["datagen"] }

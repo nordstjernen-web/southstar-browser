@@ -143,7 +143,9 @@ features = [
 ]
 
 [dependencies.boa_icu_provider]
-version = "~0.22.0"
+package = "southstar-boa-icu-provider"
+version = "=1.0.13-dev"
+path = "../boa_icu_provider"
 features = ["std"]
 optional = true
 
@@ -203,30 +205,30 @@ version = "0.1.65"
 optional = true
 
 [dependencies.icu_calendar]
-version = "~2.3.0"
+version = "~2.4.0"
 optional = true
 default-features = false
 
 [dependencies.icu_casemap]
-version = "~2.3.0"
+version = "~2.4.0"
 features = ["serde"]
 optional = true
 default-features = false
 
 [dependencies.icu_collator]
-version = "~2.3.1"
+version = "~2.4.0"
 features = ["serde"]
 optional = true
 default-features = false
 
 [dependencies.icu_datetime]
-version = "~2.3.0"
+version = "~2.4.0"
 features = ["serde"]
 optional = true
 default-features = false
 
 [dependencies.icu_decimal]
-version = "~2.3.0"
+version = "~2.4.0"
 features = [
     "serde",
     "unstable",
@@ -235,7 +237,7 @@ optional = true
 default-features = false
 
 [dependencies.icu_list]
-version = "~2.3.0"
+version = "~2.4.0"
 features = [
     "serde",
     "alloc",
@@ -244,13 +246,13 @@ optional = true
 default-features = false
 
 [dependencies.icu_locale]
-version = "~2.3.0"
+version = "~2.4.0"
 features = ["serde"]
 optional = true
 default-features = false
 
 [dependencies.icu_normalizer]
-version = "~2.3.0"
+version = "~2.4.0"
 features = [
     "compiled_data",
     "utf16_iter",
@@ -258,7 +260,7 @@ features = [
 default-features = false
 
 [dependencies.icu_plurals]
-version = "~2.3.0"
+version = "~2.4.0"
 features = [
     "serde",
     "unstable",
@@ -272,7 +274,7 @@ optional = true
 default-features = false
 
 [dependencies.icu_segmenter]
-version = "~2.3.0"
+version = "~2.4.0"
 features = [
     "auto",
     "serde",
@@ -281,7 +283,7 @@ optional = true
 default-features = false
 
 [dependencies.icu_time]
-version = "~2.3.0"
+version = "~2.4.0"
 features = ["serde"]
 optional = true
 default-features = false

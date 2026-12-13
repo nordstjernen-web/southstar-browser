@@ -17,7 +17,7 @@ southstar-bidi = { path = "../bidi", version = "=1.0.13-dev" }
 southstar-cairo = { path = "../cairo", version = "=1.0.13-dev" }
 southstar-unicode = { path = "../unicode", version = "=1.0.13-dev" }
 harfrust = { version = "0.16", optional = true, default-features = false, features = ["std"] }
-icu_segmenter = { version = "~2.3.0", default-features = false, features = ["compiled_data"] }
+icu_segmenter = { version = "~2.4.0", default-features = false, features = ["compiled_data"] }
 png = { version = "0.18", optional = true, default-features = false }
 read-fonts = { version = "0.47", optional = true, default-features = false, features = ["std"] }
 skrifa = { version = "0.50", optional = true }
