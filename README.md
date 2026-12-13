@@ -16,7 +16,7 @@ and JavaScript standards, written in Rust and started in 2026.
 **Windows:** install Southstar Browser from the
 [Microsoft Store](https://apps.microsoft.com/detail/9N9J5HRNJ7RQ).
 
-![Southstar Browser 1.0.11 showing a YouTube video page](docs/screenshot.png)
+![Southstar Browser 1.0.12 showing a YouTube video page](docs/screenshot.png)
 
 **JavaScript engine:** Southstar runs page JavaScript on
 [Boa](https://github.com/boa-dev/boa), a JavaScript engine written in Rust
@@ -36,7 +36,7 @@ Supported platforms:
 CI builds Linux on every push and pull request and FreeBSD and NetBSD
 nightly; the Windows, macOS and musl workflows run only when started by hand.
 
-**Version:** 1.0.11 (`main` is 1.0.12-dev).
+**Version:** 1.0.12 (`main` is 1.0.13-dev).
 [Changelog.md](Changelog.md) lists its changes and the Nordstjernen releases
 it grew from.
 

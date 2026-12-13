@@ -916,21 +916,22 @@ pub(crate) fn script_url_allowed(
     if url.starts_with("data:") || url.starts_with("blob:") || url.starts_with("about:") {
         return Err("Worker scripts require http, https, or file URLs".into());
     }
-    if let Some(base) = base {
-        if base.starts_with("https://") && url.starts_with("http://") {
-            return Err("Worker script blocked as mixed content".into());
-        }
-        if base.starts_with("file:") {
-            return if url.starts_with("file:") {
-                Ok(())
-            } else {
-                Err(String::new())
-            };
-        }
+    let from_local_page = base.is_some_and(|base| base.starts_with("file:"));
+    if from_local_page || url.starts_with("file:") {
+        return if from_local_page && url.starts_with("file:") {
+            Ok(())
+        } else if from_local_page {
+            Err(String::new())
+        } else {
+            Err("Worker scripts load local files only from a local page".into())
+        };
     }
-    let web_or_file = ffi::url_is_http_or_https(url) || url.starts_with("file:");
+    if base.is_some_and(|base| base.starts_with("https://")) && url.starts_with("http://") {
+        return Err("Worker script blocked as mixed content".into());
+    }
+    let web = ffi::url_is_http_or_https(url);
     if allow_cross_origin {
-        return if web_or_file {
+        return if web {
             Ok(())
         } else {
             Err("Worker scripts require http, https, or file URLs".into())
@@ -943,11 +944,7 @@ pub(crate) fn script_url_allowed(
             Err("Worker script blocked by same-origin policy".into())
         };
     }
-    if web_or_file {
-        Ok(())
-    } else {
-        Err(String::new())
-    }
+    if web { Ok(()) } else { Err(String::new()) }
 }
 
 pub(crate) fn script_text(bytes: &[u8]) -> String {

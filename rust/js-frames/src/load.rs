@@ -30,6 +30,11 @@ fn non_empty(text: Option<&CStr>) -> Option<&CStr> {
     text.filter(|text| !text.is_empty())
 }
 
+fn embedder_url(js: Js, iframe: Node<'_>) -> CString {
+    let embedder = load::node_frame_url(iframe).unwrap_or_else(|| load::top_url(js));
+    non_empty(Some(&embedder)).unwrap_or(c"inline").to_owned()
+}
+
 fn contains(haystack: &CStr, needle: &[u8]) -> bool {
     haystack
         .to_bytes()
@@ -270,8 +275,10 @@ fn fetch_source(
         return fetched;
     };
     let start_us = southstar_glib::monotonic_us();
+    let top = load::top_url(js);
+    let top = non_empty(Some(&top)).unwrap_or(origin);
     let (mut resp, error) =
-        load::fetch_resource(js, &abs_url, origin, fetch_dest(iframe, kind), form_body);
+        load::fetch_resource(js, &abs_url, top, fetch_dest(iframe, kind), form_body);
     let download = resp.as_ref().is_some_and(|resp| {
         schedule::response_is_download(
             resp.error(),
@@ -655,9 +662,8 @@ fn run_written_scripts(js: Js, iframe: Node<'_>) {
     if !realm_doc.is_object() {
         return;
     }
-    let origin = non_empty(load::page_url(js).as_deref())
-        .unwrap_or(c"inline")
-        .to_owned();
+    let origin = non_empty(iframe.attr(c"data-nd-frame-url"))
+        .map_or_else(|| embedder_url(js, iframe), CStr::to_owned);
     load::during_frame_load(js, iframe, doc, &origin, &realm_doc, || {
         scripts::run(
             js,
@@ -729,9 +735,7 @@ pub(crate) fn load_now(js: Js, iframe: Node<'_>) {
     }
     let mut sandbox = sandbox::effective(iframe);
     let scripts_ok = sandbox & sandbox::ACTIVE == 0 || sandbox & sandbox::ALLOW_SCRIPTS != 0;
-    let origin = non_empty(load::page_url(js).as_deref())
-        .unwrap_or(c"inline")
-        .to_owned();
+    let origin = embedder_url(js, iframe);
     let src = schedule::src_attr(iframe)
         .and_then(|attr| iframe.attr(attr))
         .map(CStr::to_owned);

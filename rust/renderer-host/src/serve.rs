@@ -791,12 +791,18 @@ impl<F: Framebuffer> Session<F> {
     }
 
     fn favicon(&mut self) {
+        let page_url = self
+            .cur
+            .as_ref()
+            .and_then(Page::url)
+            .filter(|url| !url.is_empty())
+            .map(|url| c_string_until_nul(&url));
         let icon = self
             .cur
             .as_ref()
             .and_then(Page::favicon_url)
             .filter(|url| !url.is_empty())
-            .and_then(|url| engine::fetch_favicon(&c_string_until_nul(&url)));
+            .and_then(|url| engine::fetch_favicon(&c_string_until_nul(&url), page_url.as_deref()));
         match icon {
             Some(icon) => {
                 let headers = format!(

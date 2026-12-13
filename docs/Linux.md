@@ -81,6 +81,12 @@ the same commands.
 `./scripts/pack-linux.sh` produces a redistributable, stripped,
 LTO-optimised x86_64 build:
 
+The build is profile-guided (`cargo xtask build --pgo auto`) when
+`llvm-profdata` of rustc's LLVM version is installed: rustup's `llvm-tools`
+component, or the distribution's `llvm` package beside its own rustc. Without
+it the script builds without the profile and says so. `NS_PGO=enabled` makes a
+missing tool an error; `NS_PGO=disabled` skips it.
+
     dist/southstar-<version>-linux-x86_64.zip       # ~1.5 MB
     dist/southstar-<version>-linux-x86_64/          # unpacked bundle
 

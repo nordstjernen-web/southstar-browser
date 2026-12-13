@@ -28,6 +28,9 @@ install_apt() {
     apt-get install -y --no-install-recommends \
         libavformat-dev libavcodec-dev libavutil-dev libswscale-dev libswresample-dev
     apt-get install -y --no-install-recommends cargo rustc
+    # llvm-profdata for the profile-guided build; without it, or with an LLVM
+    # other than rustc's, pack-linux.sh builds without the profile.
+    apt-get install -y --no-install-recommends llvm || true
     if ! rust_new_enough; then
         install_rustup
     fi
@@ -38,7 +41,7 @@ rust_new_enough() {
 }
 
 install_rustup() {
-    curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs         | sh -s -- -y --profile minimal --default-toolchain 1.100.0
+    curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs         | sh -s -- -y --profile minimal --default-toolchain 1.100.0 --component llvm-tools
     export PATH="$HOME/.cargo/bin:$PATH"
 }
 
@@ -70,7 +73,7 @@ install_zypper() {
         SDL3-devel \
         || echo "nightly-distro-build(opensuse): SDL3 unavailable; audio helper skipped" >&2
     zypper --non-interactive --gpg-auto-import-keys install --no-recommends \
-        fontconfig-devel harfbuzz-devel freetype2-devel libavif-devel || true
+        fontconfig-devel harfbuzz-devel freetype2-devel libavif-devel llvm || true
     # FFmpeg libav* (inline WebM: VP9/VP8 + Opus/Vorbis). cargo xtask requires it on
     # Linux, so a failure here is fatal; if the default repos come up short,
     # the container needs Packman enabled.
@@ -86,6 +89,7 @@ install_apk() {
         libseccomp-dev libwebp-dev sdl3-dev rust cargo
     apk add --no-cache \
         fontconfig-dev harfbuzz-dev freetype-dev libavif-dev || true
+    apk add --no-cache llvm || true
     # FFmpeg libav* (inline WebM: VP9/VP8 + Opus/Vorbis). ffmpeg-dev provides
     # all of libavformat/libavcodec/libavutil/libswscale/libswresample, and
     # cargo xtask requires them on Linux.

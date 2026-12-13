@@ -7,8 +7,8 @@ It provides:
 - the compositor that shows each tab's renderer output.
 
 **`shell`** holds the interface itself and the browser's entry point,
-`southstar_shell::run`. It parses the command line, sets up the sandbox,
-starts the watchdog and runs the GTK application.
+`southstar_shell::run`. It parses the command line, sets up the sandbox and
+runs the GTK application, noting when the previous run crashed.
 
 **`gtk`** wraps the GTK 4 widgets the shell builds in safe,
 reference-counted handles. Shell code therefore creates and connects

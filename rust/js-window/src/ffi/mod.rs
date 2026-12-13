@@ -160,6 +160,10 @@ pub fn nsr_window_make_post_message(scope: &mut Scope<'_>, window: &Value) -> Va
     message::make_post_message(scope, window)
 }
 
+pub fn nsr_window_make_post_message_this(scope: &mut Scope<'_>) -> Value {
+    message::make_post_message_this(scope)
+}
+
 pub fn clear_window_links(js: Option<Page>) {
     message::links_clear(Js::of(js));
 }
@@ -620,6 +624,7 @@ pub fn install_runtime_hooks() {
         is_window_named: crate::ffi::nsr_is_window_named,
         window_current_document_for: crate::ffi::nsr_window_current_document_for,
         window_make_post_message: crate::ffi::nsr_window_make_post_message,
+        window_make_post_message_this: crate::ffi::nsr_window_make_post_message_this,
         window_bind_post_message: crate::ffi::nsr_window_bind_post_message,
         window_post_message_from: message::post_message_between,
     });

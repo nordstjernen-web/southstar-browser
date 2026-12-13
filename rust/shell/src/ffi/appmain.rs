@@ -555,8 +555,6 @@ fn run_headless(opts: &HeadlessOpts<'_>) -> c_int {
 fn run_proc_gui(
     url: Option<&CStr>,
     gsk_renderer_override: Option<&CStr>,
-    session_path: Option<&CStr>,
-    recover: bool,
     private_mode: bool,
 ) -> c_int {
     let configured_renderer = config_text(|c| &c.gsk_renderer);
@@ -571,7 +569,7 @@ fn run_proc_gui(
     };
     let file_url = file_url_for(start);
     let start = file_url.as_deref().unwrap_or(start);
-    let status = ns_procapp_run(start, session_path, recover, private_mode);
+    let status = ns_procapp_run(start, private_mode);
     southstar_renderer_host::single_process_shutdown();
     drop(file_url);
     clear_self_exe();
@@ -648,7 +646,6 @@ pub fn run(args: &[&CStr]) -> c_int {
     init_self_exe(args.first().copied());
     let exe = self_exe_str();
     southstar_i18n::init(exe);
-    let watchdog_args: Vec<&[u8]> = args.iter().skip(1).map(|a| a.to_bytes()).collect();
     if appmain::flag_given(args, b"--private") {
         setenv(c"NS_PRIVATE", c"1");
     }
@@ -665,19 +662,6 @@ pub fn run(args: &[&CStr]) -> c_int {
             setenv(c"NS_WEBGPU_ALLOW", c"1");
         } else {
             printerr("southstar: --enable-webgpu ignored (built without WebGPU support)\n");
-        }
-    }
-
-    if proc_mode {
-        let enabled = config().is_some_and(|c| c.watchdog_enabled != 0);
-        if southstar_watchdog::should_supervise(watchdog_args.iter().copied(), enabled) {
-            let rc = southstar_watchdog::run_supervisor(
-                exe.map_or(&[][..], CStr::to_bytes),
-                &watchdog_args,
-            );
-            clear_self_exe();
-            southstar_config::shutdown();
-            return rc;
         }
     }
 
@@ -737,25 +721,12 @@ pub fn run(args: &[&CStr]) -> c_int {
     }
 
     if proc_mode {
-        if southstar_watchdog::is_child(watchdog_args.iter().copied()) {
-            southstar_watchdog::child_guard_parent_death();
-            let budget = if single_process {
-                config().map_or(0, |c| c.js_eval_budget_ms)
-            } else {
-                0
-            };
-            southstar_watchdog::child_arm_hang_monitor(budget);
-        }
         if appmain::flag_given(args, b"--remote-control") {
             super::remotectl::request();
         }
-        let session = southstar_watchdog::session_arg(args.iter().skip(1).copied());
-        let recover = southstar_watchdog::child_is_recovery();
         return run_proc_gui(
             options.url,
             options.gsk_renderer_override,
-            session,
-            recover,
             options.private_window,
         );
     }

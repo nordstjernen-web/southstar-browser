@@ -80,6 +80,7 @@ pub struct ProcWindow {
     status_label: gtk::Label,
     status_base: RefCell<CString>,
     status_timer: Cell<Option<SourceId>>,
+    notice_after_load: RefCell<Option<CString>>,
     theme_watch: RefCell<Option<(Object, [SignalHandlerId; 2])>>,
     webgl_active: Cell<bool>,
     element_fullscreen: Cell<bool>,
@@ -87,8 +88,6 @@ pub struct ProcWindow {
     fullscreen_notice: gtk::Label,
     fullscreen_notice_timer: Cell<Option<SourceId>>,
     bookmarks: RefCell<Bookmarks>,
-    pub session_path: RefCell<Option<CString>>,
-    session_timer: Cell<Option<SourceId>>,
 }
 
 fn brand_versioned() -> &'static CStr {
@@ -138,11 +137,7 @@ fn toolbar_button(
 
 impl Drop for ProcWindow {
     fn drop(&mut self) {
-        for timer in [
-            &self.session_timer,
-            &self.status_timer,
-            &self.fullscreen_notice_timer,
-        ] {
+        for timer in [&self.status_timer, &self.fullscreen_notice_timer] {
             if let Some(id) = timer.take() {
                 id.remove();
             }
@@ -860,7 +855,8 @@ fn view_event(pw: &ProcWindow, v: View, page: &Widget, evt: c_int, text: Option<
                 let was_loading = pw.loading.get();
                 pw.set_loading_ui(loading);
                 if was_loading && !loading {
-                    pw.set_status(tr(c"Done"));
+                    let notice = pw.notice_after_load.take();
+                    pw.set_status(notice.as_deref().unwrap_or(tr(c"Done")));
                 }
             }
         }
@@ -1526,6 +1522,7 @@ fn build_window(
         status_label,
         status_base: RefCell::new(CString::default()),
         status_timer: Cell::new(None),
+        notice_after_load: RefCell::new(None),
         theme_watch: RefCell::new(None),
         webgl_active: Cell::new(false),
         element_fullscreen: Cell::new(false),
@@ -1533,8 +1530,6 @@ fn build_window(
         fullscreen_notice,
         fullscreen_notice_timer: Cell::new(None),
         bookmarks: RefCell::new(Bookmarks::load()),
-        session_path: RefCell::new(None),
-        session_timer: Cell::new(None),
     }
 }
 
@@ -1572,55 +1567,6 @@ pub fn proc_window_new(
 }
 
 impl ProcWindow {
-    fn write_session(&self) -> bool {
-        let path = self.session_path.borrow().clone();
-        let Some(path) = path else {
-            return false;
-        };
-        let mut s: Vec<u8> = Vec::new();
-        for v in self.views() {
-            if v.is_private() {
-                continue;
-            }
-            if let Some(u) = v
-                .url()
-                .filter(|u| rules::session_url_recoverable(u.to_bytes()))
-            {
-                s.extend_from_slice(u.to_bytes());
-                s.push(b'\n');
-            }
-        }
-        if let Some(path) = southstar_glib::path_from_bytes(path.to_bytes()) {
-            let mut tmp = path.clone().into_os_string();
-            tmp.push(".tmp");
-            if std::fs::write(&tmp, &s).is_ok() && std::fs::rename(&tmp, &path).is_err() {
-                let _ = std::fs::remove_file(&tmp);
-            }
-        }
-        true
-    }
-
-    pub fn start_session_timer(&self) {
-        if self.session_path.borrow().is_none() {
-            return;
-        }
-        let me = self.me.clone();
-        let timer = glib::timeout_add_seconds_local(4, move || {
-            let Some(pw) = me.upgrade() else {
-                return ControlFlow::Break(());
-            };
-            if pw.write_session() {
-                ControlFlow::Continue(())
-            } else {
-                pw.session_timer.set(None);
-                ControlFlow::Break(())
-            }
-        });
-        if let Some(old) = self.session_timer.replace(Some(timer)) {
-            old.remove();
-        }
-    }
-
     pub fn present(&self) {
         if let Some(window) = self.window() {
             window.present();
@@ -1631,8 +1577,9 @@ impl ProcWindow {
         self.apply_color_scheme();
     }
 
-    pub fn status(&self, text: &CStr) {
+    pub fn notice(&self, text: &CStr) {
         self.set_status(text);
+        *self.notice_after_load.borrow_mut() = Some(text.to_owned());
     }
 }
 

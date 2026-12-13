@@ -6,12 +6,19 @@ use crate::{
     Context, JsExpect, JsResult, JsSymbol, JsValue,
     builtins::{
         Array, Proxy,
-        function::{BoundFunction, ClassFieldDefinition, OrdinaryFunction, set_function_name},
+        function::{
+            BoundFunction, ClassFieldDefinition, OrdinaryFunction,
+            arguments::{MappedArguments, UnmappedArguments},
+            set_function_name,
+        },
     },
     context::intrinsics::{StandardConstructor, StandardConstructors},
     error::JsNativeError,
     native_function::NativeFunctionObject,
-    object::{CONSTRUCTOR, JsObject, PROTOTYPE, PrivateElement, PrivateName},
+    object::{
+        CONSTRUCTOR, IndexedProperties, JsObject, PROTOTYPE, PrivateElement, PrivateName,
+        shape::SharedShape,
+    },
     property::{PropertyDescriptor, PropertyDescriptorBuilder, PropertyKey, PropertyNameKind},
     realm::Realm,
     string::StaticJsStrings,
@@ -1351,6 +1358,58 @@ impl JsObject {
     }
 }
 
+/// Returns `true` if `obj` still has the shape `template` gave it, so the properties the
+/// template defines are where it put them.
+fn has_template_shape(obj: &JsObject, template: &SharedShape) -> bool {
+    obj.borrow().shape().to_addr_usize() == template.to_addr_usize()
+}
+
+/// Returns the elements of an array or an arguments object as `CreateListFromArrayLike` would,
+/// if the object holds one plain value for each index below its `length`.
+///
+/// Such an object answers `Get` for those indices from its own elements, or for a mapped
+/// arguments object from the parameter the index is mapped to, without running any script.
+fn dense_array_like_elements(obj: &JsObject, context: &Context) -> Option<Vec<JsValue>> {
+    let templates = context.intrinsics().templates();
+    let mapped = obj.downcast_ref::<MappedArguments>();
+    let known_layout = if mapped.is_some() {
+        has_template_shape(obj, templates.mapped_arguments().shape())
+    } else if obj.is::<UnmappedArguments>() {
+        has_template_shape(obj, templates.unmapped_arguments().shape())
+    } else {
+        obj.is_array()
+    };
+    if !known_layout {
+        return None;
+    }
+
+    let object = obj.borrow();
+    let properties = object.properties();
+    let length = properties.storage.first()?.as_number()?;
+    let mut list: Vec<JsValue> = match &properties.indexed_properties {
+        IndexedProperties::DenseI32(elements) => {
+            elements.iter().copied().map(JsValue::new).collect()
+        }
+        IndexedProperties::DenseF64(elements) => {
+            elements.iter().copied().map(JsValue::new).collect()
+        }
+        IndexedProperties::DenseElement(elements) => elements.iter().cloned().collect(),
+        IndexedProperties::SparseElement(_) | IndexedProperties::SparseProperty(_) => return None,
+    };
+    #[allow(clippy::float_cmp)]
+    if length != list.len() as f64 {
+        return None;
+    }
+    if let Some(mapped) = mapped {
+        for (index, element) in list.iter_mut().enumerate() {
+            if let Some(value) = mapped.get(index as u32) {
+                *element = value;
+            }
+        }
+    }
+    Some(list)
+}
+
 impl JsValue {
     /// Abstract operation `GetV ( V, P )`.
     ///
@@ -1438,6 +1497,17 @@ impl JsValue {
             JsNativeError::typ().with_message("cannot create list from a primitive")
         })?;
 
+        // Fast path: an array or an arguments object that holds every element as a plain value
+        // gives the list `Get` would, with nothing a script can observe in between.
+        if let Some(list) = dense_array_like_elements(&obj, context) {
+            if !element_types.is_empty()
+                && list.iter().any(|next| !types.contains(&next.get_type()))
+            {
+                return Err(JsNativeError::typ().with_message("bad type").into());
+            }
+            return Ok(list);
+        }
+
         // 3. Let len be ? LengthOfArrayLike(obj).
         let len = obj.length_of_array_like(context)?;
 
@@ -1451,7 +1521,7 @@ impl JsValue {
             // b. Let next be ? Get(obj, indexName).
             let next = obj.get(index, context)?;
             // c. If Type(next) is not an element of elementTypes, throw a TypeError exception.
-            if !types.contains(&next.get_type()) {
+            if !element_types.is_empty() && !types.contains(&next.get_type()) {
                 return Err(JsNativeError::typ().with_message("bad type").into());
             }
             // d. Append next as the last element of list.

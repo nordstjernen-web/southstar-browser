@@ -154,7 +154,10 @@ Run it from the UCRT64 shell:
 ./scripts/pack-windows.sh
 ```
 
-The script builds a fat-LTO release with `cargo xtask build`.
+The script builds a fat-LTO release with `cargo xtask build --pgo auto`:
+profile-guided when `llvm-profdata` (MSYS2 `mingw-w64-ucrt-x86_64-llvm-tools`,
+the same LLVM as its rustc) is installed, a plain build otherwise.
+`NS_PGO=enabled` makes a missing tool an error; `NS_PGO=disabled` skips it.
 
 Typical output: 77 DLLs, ~86 MB. The bundle is portable — extract
 the whole `southstar-win64` folder to another Windows box and
@@ -352,9 +355,8 @@ so we don't ship a bundled copy there.
   medium, and new objects are owned by and open to the user rather than
   the Administrators group. When neither works it
   falls back to a plain-language `MessageBox` offering to quit (default)
-  or run as Administrator anyway; "Yes" sets `NS_ALLOW_ROOT=1` for the
-  processes the browser starts, so the watchdog's child does not ask
-  again. `NS_ALLOW_ROOT=1` bypasses all of this, same as Linux.
+  or run as Administrator anyway. `NS_ALLOW_ROOT=1` bypasses all of
+  this, same as Linux.
 - **Self-exe path** is resolved via `GetModuleFileNameW`, so
   Ctrl+N / target=_blank / middle-click correctly re-spawn the same
   binary path (no `/proc/self/exe` equivalent needed).
@@ -372,17 +374,11 @@ so we don't ship a bundled copy there.
 ## Troubleshooting
 
 - *Double-clicking `southstar.exe` does nothing — no window, no
-  error.* The bundled binary is a GUI-subsystem executable with the
-  crash-restart watchdog enabled by default, so a child that dies during
-  startup leaves no console output to read. Two things now make this
-  diagnosable:
-  - A diagnostic log is written to
-    `%LOCALAPPDATA%\Southstar\southstar-debug.log` (override with
-    `NS_LOG_FILE=<path>`, disable with `NS_NO_LOG_FILE=1`). GTK/GLib
-    startup warnings and errors land there even with no console.
-  - When the watchdog gives up after repeated child crashes — or can't
-    spawn the browser at all — it pops a message box pointing at that
-    log instead of exiting silently.
+  error.* The bundled binary is a GUI-subsystem executable, so a browser
+  that dies during startup leaves no console output to read. A diagnostic
+  log is written to `%LOCALAPPDATA%\Southstar\southstar-debug.log`
+  (override with `NS_LOG_FILE=<path>`, disable with `NS_NO_LOG_FILE=1`).
+  GTK/GLib startup warnings and errors land there even with no console.
 
   The most common cause on a fresh Windows 11 box (especially a VM, an
   RDP session, or a machine with no GPU vendor driver) is GSK renderer

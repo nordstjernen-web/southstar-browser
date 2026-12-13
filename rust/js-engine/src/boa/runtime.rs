@@ -358,6 +358,11 @@ impl HostHooks for Hooks {
             .into())
     }
 
+    fn system_time_zone_identifier(&self) -> Option<String> {
+        let time_zone = self.runtime()?.options.time_zone?;
+        Some(time_zone())
+    }
+
     fn has_source_text_available(&self, function: &JsFunction, _context: &mut Context) -> bool {
         !super::access::is_engine_function(function)
     }

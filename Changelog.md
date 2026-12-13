@@ -1,7 +1,7 @@
 Changelog:
 ==Significant changes in each release:
 
-Southstar Browser 1.0.12-dev:
+Southstar Browser 1.0.13-dev:
 ======
 * Windows: on a desktop where every program runs with administrator rights
   (User Account Control turned off, or the built-in Administrator account),
@@ -11,10 +11,184 @@ Southstar Browser 1.0.12-dev:
   unavailable while the Secondary Logon service is disabled. It now falls
   back to a restricted copy of its own token: the Administrators group is
   deny-only, the privileges are removed and the integrity level is medium,
-  as for a program started normally under User Account Control. Answering
-  "Yes" to the warning is also remembered for the session: the browser
-  process the watchdog starts asked the same question a second time, and
-  again after every restart (#261).
+  as for a program started normally under User Account Control (#261).
+* The watchdog is gone. Southstar no longer starts a second copy of itself
+  to restart the browser after a crash or hang, and it no longer saves the
+  open tabs every few seconds or reopens them after a crash. A launch that
+  follows a crash starts as usual, with the start page or the address given
+  on the command line, and says "Southstar crashed the last time it ran." in
+  the status bar, translated in all 39 UI catalogues. Each running browser, private ones included, holds a lock
+  on its own `instance-<id>.lock` file in `~/.config/southstar` (the local
+  application data folder on Windows) and deletes it when it exits
+  normally; a lock file that nobody holds was left by a run that crashed.
+  The `--no-watchdog` flag, the `NS_NO_WATCHDOG` variable, the
+  `watchdog_enabled` setting and the watchdog row in the task manager are
+  removed; an old configuration file that still sets the key loads as
+  before.
+* Pages show sooner after they load. The settle step that runs after a
+  page is built waited for three quiet 16 ms ticks, so even a page with
+  nothing left to do took about 50 ms before its first frame. Once the
+  ready page work has run, a page with no pending script work, animation
+  frame callback, CSS or SVG (SMIL) animation, image or video now settles at
+  once: a static test page went from 49 ms to 9 ms. Pages that still have
+  work, and every page with a video, settle as before.
+* Windows: the renderer initializes fontconfig on a background thread while
+  the engine starts, and waits for it before the first request, instead of
+  loading the font configuration before anything else.
+* Security: `scripts/fetch-wgpu-native.sh`, which the Linux release
+  packaging uses to bundle `libwgpu_native.so`, checks each wgpu-native
+  release archive against a SHA-256 pinned in the script before extracting
+  it, also when the archive comes from the cache or a `WGPU_NATIVE_BASEURL`
+  mirror. A version or asset without a pinned checksum, or a mismatch, is
+  refused and the build goes on without WebGPU (or fails with
+  `NS_WEBGPU=enabled`). Before, whatever the download returned was bundled.
+* Security (Linux): a renderer can no longer widen the next sandbox or
+  steer the cache cleanup with a symbolic link. Every Southstar process
+  granted read and write access to `~/.cache/southstar/cache`, a path inside
+  the renderer's own writable directory, and Landlock followed it, so a
+  renderer that replaced it with a link to another directory gave the
+  browser and the next renderers write access there, and the browser's cache
+  cleanup deleted files through it. That rule is gone (its parent
+  `~/.cache/southstar` already covers it), Southstar's own directories are
+  opened without following a symbolic link (a linked one is refused with a
+  warning), and the cleanup skips any directory that is a link.
+* Security (Linux): the renderer applies its sandbox before it initializes
+  the engine. Landlock confines only the thread that calls it, and engine
+  start-up already ran threads (the random-number warm-up, and Safe Browsing
+  in builds with a key), which kept the wider rights the renderer inherits
+  from the browser window. The renderer now refuses to start if it is running
+  more than one thread when the sandbox is applied.
+* Security (Linux): the renderer's seccomp argument filter loads again. One
+  of its rules compared the same system call argument twice, which libseccomp
+  refuses, and the whole filter was dropped with only a warning: a renderer
+  could open Unix sockets, map memory writable and executable, signal other
+  processes and create namespaces. The `prlimit64` restriction to the
+  renderer's own process is now two allow rules in the syscall filter, and a
+  rejected argument rule stops the process at startup.
+* Security: the internal `__nsPostMessageFrom`, `__nsPostMessageTo` and
+  `__nsPostMessageThis` functions are no longer properties of every window.
+  The first let a script name any window it held as the `source` of a
+  message, and `event.origin` followed. The frame scope gets the one helper
+  it needs as an argument, and the window an embedder reads from
+  `contentWindow` of a cross-origin frame names the reading script's window
+  as the sender, not the realm the property getter came from.
+* Security: a service worker answers a `fetch` only for a document of its
+  own origin, and its answer no longer carries an invented
+  `Access-Control-Allow-Origin: *`. A frame of another origin in the same
+  page had its requests to the worker's scope answered by the worker and
+  could read the answers.
+* Security: a request with no top-level URL no longer reads `file:` URLs.
+  Only a request from a `file:` page and a navigation the browser itself
+  starts (the address bar, the command line) may, so a page script that runs
+  where the current URL is empty can no longer load a local file as a worker
+  script. A frame that has not loaded yet runs its scripts with the URL of
+  the document that contains it instead of an empty one, workers load `file:`
+  scripts only from a `file:` page, and the favicon is fetched with the
+  page's URL as its top-level URL.
+* Security: WebGL records the buffer behind a vertex attribute only when GL
+  accepted the `vertexAttribPointer` or `vertexAttribIPointer` call, and
+  refuses an attribute index of 16 or more. After a rejected call the record
+  named a buffer GL did not use, so the buffer GL still drew from could be
+  deleted and its name reused with a larger size, and a draw was then checked
+  against the wrong buffer's size.
+* Security: a frame with `srcdoc`, `about:blank` or no `src` takes its URL
+  and origin from the document that contains it. It took them from the top
+  page, so such a frame created inside a cross-origin frame ran with the top
+  page's origin and could read its cookies and its same-origin responses.
+  Scripts written into a frame with `document.write` run with that frame's
+  URL for the same reason.
+
+Southstar Browser 1.0.12:
+======
+* Frames: `MessageEvent.source` is the sender's window again when a page
+  calls `postMessage` on a frame's `contentWindow`; it was the frame's own
+  window, so a frame that checks `event.source === parent` ignored the
+  message. DuckDuckGo's result links navigate through such a frame and did
+  nothing when clicked. The Boa fork recorded the called native function's
+  realm as the caller's since it followed upstream's native call frames;
+  `Context::native_caller_realm` and `Context::script_realm` now record the
+  realm that was current before the call.
+* Dependencies: memchr is updated to 2.8.4, the one crate with a newer
+  compatible release. The ICU4X 2.4 crates stay at 2.3, which
+  `boa_icu_provider` 0.22 still requires.
+* Cleanup from a scan of the whole tree for unused and duplicated code: a
+  leftover unit-test module in `rust/shell/src/uiscale.rs`, the unused
+  `make_dir`, an unused GLib import and an unused cairo constant are
+  removed, and `rust/paint` has one `content_origin` instead of two.
+* JavaScript: `Temporal.Now` uses the system time zone. `timeZoneId()`
+  returned `UTC` and `plainDateTimeISO()`, `plainDateISO()`, `plainTimeISO()`
+  and `zonedDateTimeISO()` gave UTC time whatever the machine's zone; they
+  now use the zone `Intl.DateTimeFormat().resolvedOptions().timeZone`
+  reports, in pages and workers, with no new dependency.
+* JavaScript: the in-tree Temporal crate `rust/js-temporal` is removed. Pages
+  and workers already got the engine's own, complete `Temporal`; the crate's
+  install step backed off when it found one, so nothing a page sees changes.
+  `southstar-jsshell run --temporal` is gone with it.
+* TLS: the rustls crypto provider is assembled in `rust/http` from ring's
+  cipher suites, key exchange groups and webpki's signature algorithms,
+  instead of through a rustls function deprecated in 0.23.48.
+* PDF: pdf.js is updated from 6.4.299 to 6.5.438 (`southstar-pdfjs` 6.5.438
+  on crates.io, generated from npm's pdfjs-dist by `scripts/update-pdfjs.py`).
+* Dependencies updated to their newest compatible releases: rustls 0.23.48,
+  brotli-decompressor 6.4.2, rustc-hash 2.1.4, cc 1.13.0 and find-msvc-tools
+  0.1.17. ICU4X stays at 2.3, as boa_icu_provider 0.22 still requires it.
+* JavaScript: constructors, `apply` and literals are faster, from a second
+  profile of the engine. Adding a property goes through the inline cache:
+  `this.x = v` in a constructor and the properties of a small object literal
+  push the value and switch the object to the shape remembered for that
+  step, instead of looking the property up, walking the prototype chain and
+  searching the shape's transitions each time. `new` reads the constructor's
+  `prototype` from a remembered slot, and `f.apply(thisArg, arguments)` or
+  `f.apply(thisArg, array)` copies a dense argument list in one step instead
+  of reading `length` and each index as properties. An array literal of five
+  or more elements is created with room for them. In the shell a constructor
+  that sets four properties runs 32% faster and one that sets eight 42%
+  faster, classes built on `initialize.apply(this, arguments)` 32% faster,
+  and building a tree of object and array literals 22% faster. Octane scores
+  stay where they were. The garbage collector is now the largest cost in
+  allocation-heavy code: each collection passes over the whole heap several
+  times, which is a property of its design and not changed here.
+* JavaScript is faster where a profile of the engine showed the most time
+  lost. Writing array elements one after another (`a[i] = v`,
+  `a[a.length] = v`, filling a `new Array(n)`) keeps the array a plain vector
+  instead of turning it into a hash map: 45% to 53% less time. Reading a
+  global variable or calling a global function skips the scope search once
+  its cache is warm (about 20% less), and property reads and method calls
+  compare one address per cache entry (about 10% less). Octane Crypto goes
+  from 438 to 613 and RegExp from 112 to 378; the other benchmarks and the
+  test262 results are unchanged.
+* JavaScript: searching a long string match after match no longer reads the
+  whole string again for every match. `str.split(" ")` and `indexOf(x, from)`
+  started each search from the beginning of the string, and every regular
+  expression search first examined (or copied) the entire string. Splitting a
+  108 KB string into 20,000 words took 177 ms and now takes 1 ms; the same
+  split by `/\s/` went from 38 ms to 2 ms and a global `replace` over it from
+  56 ms to 23 ms. `str.split(/regex/)` also searches with the compiled
+  matcher directly instead of constructing a copy of the regular expression
+  and calling `exec` at every index.
+* Build: release packages are built with profile-guided optimization.
+  `cargo xtask build --pgo enabled` first builds an instrumented
+  `southstar-jsshell` from the browser's own dependency graph, runs
+  `scripts/pgo/workload.js` on it and gives the profile to the release build.
+  JavaScript in a page then runs 15% to 30% faster on object, array, closure
+  and string loops; in the shell Octane rises by 10% to 39% (Richards 401 to
+  522, Typescript 5137 to 6702). `--pgo` takes `auto|enabled|disabled` and is
+  `disabled` by default, so a plain `cargo xtask build` is unchanged. The
+  `pack-*.sh` scripts, the Arch `PKGBUILD` and the RPM spec pass `--pgo
+  auto`, which builds without the profile, with a message, when
+  `llvm-profdata` is missing or is not rustc's LLVM version
+  (`NS_PGO=enabled|disabled` overrides it in the scripts). The profile is
+  reused until the engine or the workload changes, so `cargo xtask install`
+  after a build does not train again. The Linux workflow has a manual `pgo`
+  input. Building for a newer CPU (`x86-64-v2`, `-v3`) was measured too and
+  changes nothing, so the build stays generic. `southstar-jsshell run` now
+  polls an interrupt handler as pages do, so the shell measures and trains
+  the paths the browser runs.
+* JavaScript: the Boa fork follows Boa's `main` branch up to commit 2d8a534c
+  of 2026-11-24, three commits past the last update. Nothing changes for
+  pages: upstream reworked how built-in methods check their receiver and
+  dropped the `tap` dependency. test262 passes the same 53,795 of 53,828
+  tests as before.
 * Dependencies updated to their newest compatible releases, among them
   rustls 0.23.47, wasmi 2.0.5, brotli-decompressor 6.4.1, image-webp 0.2.5
   and arrayvec 0.7.9. ICU4X stays at 2.3: boa_icu_provider 0.22, its

@@ -76,8 +76,8 @@ description = "Southstar's browser engine: the JavaScript bindings, style, layou
 members = []
 
 [southstar-runtime]
-description = "Southstar's browser runtime: the browser core, the renderer process and its client, headless mode and the watchdog"
-members = ["browser", "safebrowsing", "headless", "renderer-host", "renderer-client", "watchdog", "mcp", "ffi"]
+description = "Southstar's browser runtime: the browser core, the renderer process and its client and headless mode"
+members = ["browser", "safebrowsing", "headless", "renderer-host", "renderer-client", "mcp", "ffi"]
 
 [southstar-shell]
 description = "Southstar's GTK 4 shell: windows, tabs, chrome and the GTK bindings it uses"

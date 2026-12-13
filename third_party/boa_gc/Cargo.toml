@@ -13,7 +13,7 @@
 edition = "2024"
 rust-version = "1.95.0"
 name = "southstar-boa-gc"
-version = "1.0.12-dev"
+version = "1.0.13-dev"
 authors = ["boa-dev"]
 build = false
 autolib = false
@@ -57,7 +57,7 @@ version = "~0.22.0"
 
 [dependencies.boa_string]
 package = "southstar-boa-string"
-version = "=1.0.12-dev"
+version = "=1.0.13-dev"
 path = "../boa_string"
 optional = true
 
@@ -170,4 +170,4 @@ private_intra_doc_links = "warn"
 
 [package.metadata.southstar]
 upstream-version = "0.22.0"
-upstream-commit = "bea404d173bf74a64b7c7ae39b1bc2da639abeee"
+upstream-commit = "2d8a534c683d386144d202e88e642c7e09382e01"

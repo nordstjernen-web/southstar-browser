@@ -524,6 +524,13 @@ impl JsString {
         Self { ptr: ptr.cast() }
     }
 
+    /// Whether `self` and `other` are the same string allocation.
+    #[inline]
+    #[must_use]
+    pub fn ptr_eq(&self, other: &Self) -> bool {
+        self.ptr == other.ptr
+    }
+
     /// Constructs a `JsString` from a reference to a `VTable`.
     ///
     /// # Safety

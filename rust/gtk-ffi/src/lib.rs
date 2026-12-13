@@ -392,7 +392,6 @@ pub type GtkTickCallback = Option<
 >;
 
 pub type CairoFormat = c_int;
-pub const CAIRO_FORMAT_RGB24: CairoFormat = 1;
 pub const CAIRO_STATUS_SUCCESS: c_int = 0;
 
 unsafe extern "C" {

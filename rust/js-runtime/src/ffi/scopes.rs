@@ -134,6 +134,13 @@ fn frame_url_attr<'a>(frame: Option<Node<'a>>) -> Option<&'a CStr> {
     frame.and_then(|frame| frame.attr(FRAME_URL_ATTR))
 }
 
+fn scope_url(js: Js, frame: Option<Node<'_>>) -> CString {
+    frame_url_attr(frame)
+        .filter(|url| !url.is_empty())
+        .or_else(|| frame.and_then(super::record::node_frame_url))
+        .map_or_else(|| top_url(js), CStr::to_owned)
+}
+
 fn save_current_url(js: Js) -> UrlCell {
     Rc::new(RefCell::new(js.current_url()))
 }
@@ -232,7 +239,7 @@ pub(crate) fn frame_scope_enter(
         js.set_current_doc(Some(frame_doc));
     }
     js.set_frame(frame);
-    js.replace_current_url(Some(non_null_text(frame_url_attr(frame))));
+    js.replace_current_url(Some(scope_url(js, frame)));
 }
 
 pub(crate) fn realm_url(js: Js, realm: ContextHandle) -> Option<CString> {
@@ -337,7 +344,8 @@ fn dispatch_enter(
     if frame.is_some() {
         js.set_current_doc(doc);
         js.set_frame(frame);
-        frame_url_enter(js, &mut scope.url, frame_url_attr(frame));
+        let url = scope_url(js, frame);
+        frame_url_enter(js, &mut scope.url, Some(&url));
     }
 }
 
@@ -499,7 +507,8 @@ pub(crate) fn raf_scope_begin(
         if let Some(frame_doc) = iframe_document_node(frame) {
             js.set_current_doc(Some(frame_doc));
         }
-        frame_url_enter(js, &mut scope.url, frame_url_attr(frame));
+        let url = scope_url(js, frame);
+        frame_url_enter(js, &mut scope.url, Some(&url));
     }
     js.st()
         .eval_deadline_us

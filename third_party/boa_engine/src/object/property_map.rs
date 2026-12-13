@@ -379,18 +379,25 @@ impl IndexedProperties {
     /// the storage is sparse and the caller should fall back to the slow path.
     ///
     /// Handles type transitions: `DenseI32` → `DenseF64` → `DenseElement`.
+    /// Returns an empty vector with the capacity of `elements`, and room for one more element
+    /// if that is full, for the vector that takes its place when the element type changes.
+    fn with_room_of<T, U>(elements: &ThinVec<T>) -> ThinVec<U> {
+        ThinVec::with_capacity(elements.capacity().max(elements.len() + 1))
+    }
+
     pub(crate) fn push_dense(&mut self, value: &JsValue) -> bool {
         match self {
             Self::DenseI32(vec) => {
                 if let Some(i) = value.as_i32() {
                     vec.push(i);
                 } else if let Some(n) = value.as_number() {
-                    let mut new_vec: ThinVec<f64> = vec.iter().copied().map(f64::from).collect();
+                    let mut new_vec = Self::with_room_of(vec);
+                    new_vec.extend(vec.iter().copied().map(f64::from));
                     new_vec.push(n);
                     *self = Self::DenseF64(new_vec);
                 } else {
-                    let mut new_vec: ThinVec<JsValue> =
-                        vec.iter().copied().map(JsValue::from).collect();
+                    let mut new_vec = Self::with_room_of(vec);
+                    new_vec.extend(vec.iter().copied().map(JsValue::from));
                     new_vec.push(value.clone());
                     *self = Self::DenseElement(new_vec);
                 }
@@ -400,8 +407,8 @@ impl IndexedProperties {
                 if let Some(n) = value.as_number() {
                     vec.push(n);
                 } else {
-                    let mut new_vec: ThinVec<JsValue> =
-                        vec.iter().copied().map(JsValue::from).collect();
+                    let mut new_vec = Self::with_room_of(vec);
+                    new_vec.extend(vec.iter().copied().map(JsValue::from));
                     new_vec.push(value.clone());
                     *self = Self::DenseElement(new_vec);
                 }
@@ -423,6 +430,26 @@ impl IndexedProperties {
             Self::DenseElement(vec) => Some(vec.len()),
             Self::SparseElement(_) | Self::SparseProperty(_) => None,
         }
+    }
+
+    /// Turns sparse element storage that holds every index below `length` back into dense
+    /// storage. An array filled from its last index down, or around a gap that was closed
+    /// later, is sparse only until its last hole is written.
+    pub(crate) fn densify_if_complete(&mut self, length: u32) {
+        let Self::SparseElement(map) = self else {
+            return;
+        };
+        if length == 0 || map.len() != length as usize {
+            return;
+        }
+        let mut elements = ThinVec::with_capacity(length as usize);
+        for index in 0..length {
+            let Some(value) = map.get(&index) else {
+                return;
+            };
+            elements.push(value.clone());
+        }
+        *self = Self::from_dense_js_value(elements);
     }
 
     /// Returns `true` if there are no indexed properties.
@@ -639,6 +666,14 @@ impl PropertyMap {
         self.insert_with_slot(key, property, &mut dummy_slot)
     }
 
+    /// Appends the value of a data property that takes an object from its shape to `shape`.
+    ///
+    /// `shape` must be the shape the current one gets when that property is added to it.
+    pub(crate) fn append_with_shape(&mut self, shape: Shape, value: JsValue) {
+        self.storage.push(value);
+        self.shape = shape;
+    }
+
     /// Insert the given property descriptor with the given key [`PropertyMap`].
     pub(crate) fn insert_with_slot(
         &mut self,
@@ -679,8 +714,8 @@ impl PropertyMap {
                     self.storage[index] = value;
                 }
                 CompletePropertyDescriptor::Accessor { get, set, .. } => {
-                    self.storage[index + 1] = set.map(JsValue::new).unwrap_or_default();
-                    self.storage[index] = get.map(JsValue::new).unwrap_or_default();
+                    self.storage[index + 1] = set.map_or_default(JsValue::new);
+                    self.storage[index] = get.map_or_default(JsValue::new);
                 }
             }
             out_slot.index = slot.index;
@@ -713,8 +748,8 @@ impl PropertyMap {
                 self.storage.push(value);
             }
             CompletePropertyDescriptor::Accessor { get, set, .. } => {
-                self.storage.push(get.map(JsValue::new).unwrap_or_default());
-                self.storage.push(set.map(JsValue::new).unwrap_or_default());
+                self.storage.push(get.map_or_default(JsValue::new));
+                self.storage.push(set.map_or_default(JsValue::new));
             }
         }
 
@@ -889,11 +924,7 @@ impl PropertyMap {
         if let PropertyKey::Index(index) = key {
             return self.indexed_properties.contains_key(index.get());
         }
-        if self.shape.lookup(key).is_some() {
-            return true;
-        }
-
-        false
+        self.shape.lookup(key).is_some()
     }
 }
 

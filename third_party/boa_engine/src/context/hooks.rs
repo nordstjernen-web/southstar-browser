@@ -197,6 +197,14 @@ pub trait HostHooks {
         now.unix_timestamp() * 1000 + i64::from(now.millisecond())
     }
 
+    /// Returns the host's time zone as an IANA identifier, for `SystemTimeZoneIdentifier`.
+    ///
+    /// `None`, the default, leaves the choice to the engine: the operating system's zone with
+    /// the `system-time-zone` feature and UTC without it.
+    fn system_time_zone_identifier(&self) -> Option<String> {
+        None
+    }
+
     /// Returns the offset of the local timezone to the `utc` timezone in seconds.
     fn local_timezone_offset_seconds(&self, unix_time_seconds: i64) -> i32 {
         // Some hosts only convert a limited range of years (Windows: 1601 to 30827), so a

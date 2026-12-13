@@ -998,6 +998,45 @@ impl<'ctx> ByteCompiler<'ctx> {
         self.bytecode.emit_push_from_register(src.variable());
     }
 
+    /// The fewest elements an array literal has for its array to be created with room for
+    /// them; a shorter one fits the first allocation an array makes anyway.
+    pub(crate) const SIZED_LITERAL_ELEMENTS: usize = 5;
+
+    /// The most named properties an object literal may have for each to get an inline cache.
+    ///
+    /// Longer literals are mostly tables that are built once, where the caches would only take
+    /// memory.
+    pub(crate) const CACHED_LITERAL_PROPERTIES: usize = 16;
+
+    /// Emits the definition of the own data property named by the string constant at
+    /// `name_index`, through an inline cache if `cached`.
+    pub(crate) fn emit_define_own_property(
+        &mut self,
+        object: &Register,
+        value: &Register,
+        name_index: u32,
+        cached: bool,
+    ) {
+        if !cached {
+            self.bytecode.emit_define_own_property_by_name(
+                object.variable(),
+                value.variable(),
+                name_index.into(),
+            );
+            return;
+        }
+        let Constant::String(ref name) = self.constants[name_index as usize] else {
+            unreachable!("there should be a string at index")
+        };
+        let ic_index = self.ic.len() as u32;
+        self.ic.push(InlineCache::new(name.clone()));
+        self.bytecode.emit_define_own_property_by_name_cached(
+            object.variable(),
+            value.variable(),
+            ic_index.into(),
+        );
+    }
+
     /// Adds an inline cache for the global object property the global binding at `index` names.
     fn push_global_ic(&mut self, index: u32) -> u32 {
         let ic_index = self.ic.len() as u32;

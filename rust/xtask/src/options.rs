@@ -11,6 +11,9 @@ pub const USAGE: &str =
 options:
   --debug                     build the dev profile (no LTO, overflow checks)
   --overflow-checks           integer overflow checks in a release build
+  --pgo auto|enabled|disabled profile-guided optimization (default disabled): train on
+                              scripts/pgo/workload.js with an instrumented JavaScript shell
+                              first; auto builds without it when llvm-profdata is missing
   --audio auto|enabled|disabled
   --avif auto|enabled|disabled
   --pdfjs auto|enabled|disabled  the PDF viewer over the southstar-pdfjs crate
@@ -43,6 +46,7 @@ pub struct Options {
     pub command: Command,
     pub debug: bool,
     pub overflow_checks: bool,
+    pub pgo: Toggle,
     pub audio: Toggle,
     pub avif: Toggle,
     pub pdfjs: Toggle,
@@ -80,6 +84,7 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Options, String> 
         command,
         debug: false,
         overflow_checks: false,
+        pgo: Toggle::Disabled,
         audio: Toggle::Auto,
         avif: Toggle::Auto,
         pdfjs: Toggle::Auto,
@@ -114,6 +119,7 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Options, String> 
             "--debug" => options.debug = true,
             "--release" => options.debug = false,
             "--overflow-checks" => options.overflow_checks = true,
+            "--pgo" => options.pgo = toggle(&value()?)?,
             "--audio" => options.audio = toggle(&value()?)?,
             "--avif" => options.avif = toggle(&value()?)?,
             "--pdfjs" => options.pdfjs = toggle(&value()?)?,

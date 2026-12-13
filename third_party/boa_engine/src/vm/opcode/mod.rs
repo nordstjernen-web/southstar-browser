@@ -2235,10 +2235,23 @@ generate_opcodes! {
     /// - Registers:
     ///   - Output: dst
     GetNameAndLocatorGlobal { dst: RegisterOperand, binding_index: IndexOperand, ic_index: IndexOperand },
-    /// Reserved [`Opcode`].
-    Reserved12 => Reserved,
-    /// Reserved [`Opcode`].
-    Reserved13 => Reserved,
+
+    /// Like `DefineOwnPropertyByName`, remembering in an inline cache the shape the object gets.
+    ///
+    /// - Operands:
+    ///   - ic_index: `IndexOperand`
+    /// - Registers:
+    ///   - Input: object, value
+    DefineOwnPropertyByNameCached { object: RegisterOperand, value: RegisterOperand, ic_index: IndexOperand },
+
+    /// Like `StoreNewArray`, with room for `capacity` elements, so the `PushValueToArray`
+    /// instructions of an array literal do not grow the array one step at a time.
+    ///
+    /// - Operands:
+    ///   - capacity: `IndexOperand`
+    /// - Registers:
+    ///   - Output: dst
+    StoreNewArrayWithCapacity { dst: RegisterOperand, capacity: IndexOperand },
     /// Reserved [`Opcode`].
     Reserved14 => Reserved,
     /// Reserved [`Opcode`].

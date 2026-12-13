@@ -5,6 +5,7 @@
 //!
 //! [spec]: https://tc39.es/ecma262/#sec-ordinary-object-internal-methods-and-internal-slots
 
+use std::cell::Cell;
 use std::ops::{Deref, DerefMut};
 
 use super::{
@@ -813,7 +814,7 @@ pub(crate) fn ordinary_try_get(
 /// Returns `true` if `obj` uses the ordinary `[[GetOwnProperty]]`, `[[GetPrototypeOf]]`,
 /// `[[IsExtensible]]`, `[[DefineOwnProperty]]` and `[[Set]]`, so that its property map and
 /// prototype say everything those methods would.
-fn has_ordinary_property_methods(obj: &JsObject) -> bool {
+pub(crate) fn has_ordinary_property_methods(obj: &JsObject) -> bool {
     let methods = obj.vtable();
     std::ptr::fn_addr_eq(
         methods.__get_own_property__,
@@ -1408,6 +1409,60 @@ pub(crate) fn validate_and_apply_property_descriptor<const APPLY: bool>(
     true
 }
 
+/// Remembers where the constructors of a few shapes keep their `prototype` data property, so
+/// `new` reads it from the constructor's storage without looking the name up.
+///
+/// The addresses name shapes only until the next collection, when the table is emptied.
+#[derive(Debug, Default)]
+pub(crate) struct ConstructorPrototypeSlots {
+    slots: [Cell<(usize, u32)>; Self::CAPACITY],
+    collections: Cell<usize>,
+}
+
+impl ConstructorPrototypeSlots {
+    const CAPACITY: usize = 8;
+
+    /// Returns the value of the own data property `prototype` of `constructor`, or `None` if
+    /// `Get(constructor, "prototype")` has to be used: the object does not have the ordinary
+    /// `[[Get]]`, its shape is unique, or the property is missing or an accessor.
+    pub(crate) fn get(&self, constructor: &JsObject) -> Option<JsValue> {
+        let methods = constructor.vtable();
+        if !std::ptr::fn_addr_eq(methods.__get__, ORDINARY_INTERNAL_METHODS.__get__)
+            || !std::ptr::fn_addr_eq(
+                methods.__get_own_property__,
+                ORDINARY_INTERNAL_METHODS.__get_own_property__,
+            )
+        {
+            return None;
+        }
+        let collections = boa_gc::collections();
+        if self.collections.get() != collections {
+            for slot in &self.slots {
+                slot.set((0, 0));
+            }
+            self.collections.set(collections);
+        }
+
+        let object = constructor.borrow();
+        let shape = object.shape();
+        if shape.is_unique() {
+            return None;
+        }
+        let address = shape.to_addr_usize();
+        let cached = &self.slots[(address >> 4) % Self::CAPACITY];
+        let (cached_address, index) = cached.get();
+        if cached_address == address {
+            return object.properties().storage.get(index as usize).cloned();
+        }
+        let slot = shape.lookup(&PROTOTYPE.into())?;
+        if slot.attributes.is_accessor_descriptor() {
+            return None;
+        }
+        cached.set((address, slot.index));
+        object.properties().storage.get(slot.index as usize).cloned()
+    }
+}
+
 /// Abstract operation `GetPrototypeFromConstructor`
 ///
 /// More information:
@@ -1429,7 +1484,11 @@ where
     // as the [[Prototype]] value of an object.
     // 2. Let proto be ? Get(constructor, "prototype").
     let realm = if let Some(constructor) = constructor.as_object() {
-        if let Some(proto) = constructor.get(PROTOTYPE, context)?.as_object() {
+        let proto = match context.vm.constructor_prototypes.get(&constructor) {
+            Some(proto) => proto,
+            None => constructor.get(PROTOTYPE, context)?,
+        };
+        if let Some(proto) = proto.as_object() {
             return Ok(proto.clone());
         }
         // 3. If Type(proto) is not Object, then

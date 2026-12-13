@@ -137,12 +137,6 @@ pub fn completed_host(text: &[u8], ctrl: bool, shift: bool) -> Option<Vec<u8>> {
     })
 }
 
-pub fn session_url_recoverable(u: &[u8]) -> bool {
-    [&b"http://"[..], b"https://", b"ftp://", b"file://"]
-        .iter()
-        .any(|p| u.starts_with(p))
-}
-
 pub fn step_tab(current: i32, delta: i32, n: i32) -> i32 {
     ((current + delta) % n + n) % n
 }

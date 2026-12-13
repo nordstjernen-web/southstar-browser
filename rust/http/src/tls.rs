@@ -79,7 +79,7 @@ fn session_cache() -> Arc<ClientSessionMemoryCache> {
 }
 
 pub(crate) fn provider(curves: &[u8]) -> CryptoProvider {
-    let mut provider = ring::default_provider();
+    let mut provider = crate::ring_provider::provider();
     let groups: Vec<_> = curves
         .split(|&c| c == b':')
         .filter_map(key_exchange_group)

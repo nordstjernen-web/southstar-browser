@@ -519,6 +519,18 @@ impl WebGl {
         }
     }
 
+    pub(crate) fn point_attrib(&self, index: u32, point: impl FnOnce()) {
+        if index >= limits::param_cap(MAX_VERTEX_ATTRIBS) as u32 {
+            self.st.borrow_mut().injected_error = INVALID_VALUE;
+            return;
+        }
+        let buffer = limits::bound_buffer(ARRAY_BUFFER);
+        let accepted = fresh::succeeded(&mut self.st.borrow_mut(), point);
+        if accepted {
+            self.attach_buffer(index, buffer);
+        }
+    }
+
     pub(crate) fn mark_dirty(&self) {
         let request = self.st.borrow_mut().mark_dirty();
         if request {

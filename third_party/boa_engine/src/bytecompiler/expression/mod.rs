@@ -110,7 +110,13 @@ impl ByteCompiler<'_> {
             Expression::Conditional(op) => self.compile_conditional(op, dst),
             Expression::ArrayLiteral(literal) => {
                 let dst_op = dst.variable();
-                self.bytecode.emit_store_new_array(dst_op);
+                let elements = literal.as_ref().len();
+                if (Self::SIZED_LITERAL_ELEMENTS..=u16::MAX as usize).contains(&elements) {
+                    self.bytecode
+                        .emit_store_new_array_with_capacity(dst_op, (elements as u32).into());
+                } else {
+                    self.bytecode.emit_store_new_array(dst_op);
+                }
 
                 for element in literal.as_ref() {
                     match element {

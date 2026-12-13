@@ -137,8 +137,7 @@ live in `rust/sandbox`; `docs/security-model.md` describes the boundary.
 1. **Browser-process broker services** (networking, cookies, cache,
    storage) so the renderer can be credential-less rather than fetching and
    persisting on its own — the true security payoff.
-2. A shell-specific seccomp profile (or a renderer zygote) and re-enabled
-   shell watchdog supervision.
+2. A shell-specific seccomp profile (or a renderer zygote).
 3. **Retire the internal C ABI** — replace the remaining `ns_*`/`nsr_*`
    exports between crates with Rust APIs, lowering `rust/unsafe-budget.tsv`
    as they go.

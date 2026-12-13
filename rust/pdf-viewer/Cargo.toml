@@ -10,9 +10,9 @@ repository.workspace = true
 homepage.workspace = true
 
 [dependencies]
-southstar-digest = { path = "../digest", version = "=1.0.12-dev" }
-southstar-html-util = { path = "../html-util", version = "=1.0.12-dev" }
-southstar-pdfjs = { version = "=6.4.299", optional = true }
+southstar-digest = { path = "../digest", version = "=1.0.13-dev" }
+southstar-html-util = { path = "../html-util", version = "=1.0.13-dev" }
+southstar-pdfjs = { version = "=6.5.438", optional = true }
 
 [features]
 pdfjs = ["dep:southstar-pdfjs"]

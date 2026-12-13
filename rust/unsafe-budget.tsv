@@ -33,7 +33,7 @@ forms	0	0	0	0	0	0	0
 glctx	71	55	0	0	0	0	0
 glib	104	59	0	0	0	0	0
 gtk	511	27	0	0	0	0	0
-gtk-ffi	28	355	0	0	0	0	0
+gtk-ffi	28	354	0	0	0	0	0
 headless	11	6	0	0	0	0	0
 helper-ffi	0	0	0	0	0	0	0
 history	4	0	1	0	0	0	0
@@ -89,7 +89,6 @@ js-runtime	4	3	0	0	0	0	0
 js-services	4	3	0	0	0	0	0
 js-shadow	0	0	0	0	0	0	0
 js-storage	0	0	0	0	0	0	0
-js-temporal	0	0	0	0	0	0	0
 js-text	0	0	0	0	0	0	0
 js-top-layer	0	0	0	0	0	0	0
 js-traversal	0	0	0	0	0	0	0
@@ -154,7 +153,6 @@ unicode	0	0	0	0	0	0	0
 url	0	0	0	0	0	0	0
 video	0	0	0	0	0	0	0
 video-helper	6	3	0	0	0	0	0
-watchdog	23	14	0	0	0	0	0
 webaudio	0	0	0	0	0	0	0
 webcrypto	104	118	0	0	0	0	0
 webgl	62	6	0	0	0	0	0

@@ -238,10 +238,50 @@ impl<'a> JsStr<'a> {
         // a. Let candidate be the substring of string from i to i + searchLen.
         // b. If candidate is the same sequence of code units as searchValue, return i.
         // 8. Return -1.
-        self.windows(search_value.len())
-            .skip(from_index)
-            .position(|s| s == search_value)
-            .map(|i| i + from_index)
+        // NOTE: The search starts in the code units from `fromIndex` on, so a caller that
+        // searches a string match after match (`split`, `replaceAll`) does not walk the
+        // units before it again.
+        let search_len = search_value.len();
+        if from_index > len || search_len > len - from_index {
+            return None;
+        }
+        fn find<T: PartialEq<U>, U>(units: &[T], search: &[U]) -> Option<usize> {
+            let (first, rest) = search.split_first()?;
+            let last_start = units.len().checked_sub(search.len())?;
+            let mut start = 0;
+            while start <= last_start {
+                start += units[start..=last_start]
+                    .iter()
+                    .position(|unit| unit == first)?;
+                if units[start + 1..start + search.len()]
+                    .iter()
+                    .zip(rest)
+                    .all(|(unit, expected)| unit == expected)
+                {
+                    return Some(start);
+                }
+                start += 1;
+            }
+            None
+        }
+        let found = match (self.variant(), search_value.variant()) {
+            (JsStrVariant::Latin1(units), JsStrVariant::Latin1(search)) => {
+                find(&units[from_index..], search)
+            }
+            (JsStrVariant::Utf16(units), JsStrVariant::Utf16(search)) => {
+                find(&units[from_index..], search)
+            }
+            (JsStrVariant::Utf16(units), JsStrVariant::Latin1(search)) => {
+                let search: Vec<u16> = search.iter().copied().map(u16::from).collect();
+                find(&units[from_index..], &search)
+            }
+            (JsStrVariant::Latin1(units), JsStrVariant::Utf16(search)) => {
+                let search: Option<Vec<u8>> =
+                    search.iter().map(|&unit| u8::try_from(unit).ok()).collect();
+                find(&units[from_index..], &search?)
+            }
+        };
+        found.map(|index| index + from_index)
     }
 
     /// Abstract operation `CodePointAt( string, position )`.

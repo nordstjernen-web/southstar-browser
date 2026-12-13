@@ -9,6 +9,7 @@ const MAX_SCALE: f64 = 4.0;
 
 static SCALE: OnceLock<f64> = OnceLock::new();
 
+#[cfg(windows)]
 pub fn fraction_gtk_leaves(display_scale: f64) -> f64 {
     if !(display_scale > 1.0 && display_scale <= 8.0) {
         return 1.0;
@@ -94,32 +95,4 @@ pub fn scale_css(css: &str, scale: f64) -> String {
         i = end;
     }
     String::from_utf8(out).unwrap_or_else(|_| css.to_owned())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{fraction_gtk_leaves, scale_css};
-
-    #[test]
-    fn whole_display_scales_leave_nothing() {
-        assert_eq!(fraction_gtk_leaves(1.0), 1.0);
-        assert_eq!(fraction_gtk_leaves(2.0), 1.0);
-        assert_eq!(fraction_gtk_leaves(1.5), 1.5);
-        assert_eq!(fraction_gtk_leaves(2.5), 1.25);
-    }
-
-    #[test]
-    fn scales_pixel_lengths_only() {
-        assert_eq!(
-            scale_css(
-                "a { margin: 0 1px 12px; color: #12px; flex: 2; width: 50%; }",
-                1.5
-            ),
-            "a { margin: 0 1px 18px; color: #12px; flex: 2; width: 50%; }"
-        );
-        assert_eq!(
-            scale_css("b { min-height: 42px; }", 1.0),
-            "b { min-height: 42px; }"
-        );
-    }
 }

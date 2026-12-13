@@ -69,10 +69,14 @@ pub fn set_allow_file_urls(allow: bool) {
     file::ALLOW_FILE_URLS.store(allow, Ordering::Relaxed);
 }
 
-pub fn synthesize_file_response(url: &[u8], top_url: Option<&[u8]>, resp: &mut Response) -> bool {
+pub fn synthesize_file_response(
+    url: &[u8],
+    requester: file::Requester<'_>,
+    resp: &mut Response,
+) -> bool {
     let mut sink = VecSink(&mut resp.body);
     let budget = crate::transport::response_budget;
-    let Some(out) = file::respond(url, top_url, &mut sink, budget) else {
+    let Some(out) = file::respond(url, requester, &mut sink, budget) else {
         return false;
     };
     resp.final_url = Some(cstr(&out.final_url));
@@ -172,6 +176,7 @@ pub fn synthesize_view_source_response(
     let fetched = queue::blocking(
         &queue::FetchRequest {
             url: inner,
+            top_url: inner.starts_with(b"file:").then_some(inner),
             method: Some(b"GET"),
             ..queue::FetchRequest::default()
         },

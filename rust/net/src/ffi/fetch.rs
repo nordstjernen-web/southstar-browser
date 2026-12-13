@@ -14,7 +14,7 @@ use super::queue::Cancellable;
 use super::sinks::{NsHeaderCtx, NsWriteCtx};
 use crate::request::{self, DEFAULT_TIMEOUT_S, MAX_TIMEOUT_S};
 use crate::response::{Response, cstr, text as field};
-use crate::{credentials, hsts, netlog, storage, transport, url};
+use crate::{credentials, file, hsts, netlog, storage, transport, url};
 
 const REFERER_STRICT_ORIGIN_WHEN_CROSS: c_int = 2;
 const SECURITY_SECURE: c_int = 1;
@@ -179,7 +179,18 @@ fn synthesized(f: &Fetch, resp: &mut Response) -> bool {
         || super::synthesize_view_source_response(url, top, f.cancellable, resp)
         || super::synthesize_data_response(url, resp)
         || super::synthesize_pdf_viewer_response(url, resp)
-        || super::synthesize_file_response(url, top, resp)
+        || super::synthesize_file_response(url, file_requester(f, top), resp)
+}
+
+fn file_requester<'a>(f: &'a Fetch, top: Option<&'a [u8]>) -> file::Requester<'a> {
+    let page = top
+        .filter(|top| !top.is_empty())
+        .or_else(|| request::navigation_initiator(f.headers));
+    match page {
+        Some(page) => file::Requester::Page(page),
+        None if request::is_navigation(f.headers) => file::Requester::Chrome,
+        None => file::Requester::Unknown,
+    }
 }
 
 fn upgraded(url: &[u8]) -> Vec<u8> {

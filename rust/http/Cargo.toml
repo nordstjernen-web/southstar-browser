@@ -10,15 +10,16 @@ repository.workspace = true
 homepage.workspace = true
 
 [dependencies]
-southstar-unicode = { path = "../unicode", version = "=1.0.12-dev" }
-southstar-http-wire = { path = "../http-wire", version = "=1.0.12-dev" }
-southstar-url = { path = "../url", version = "=1.0.12-dev" }
+southstar-unicode = { path = "../unicode", version = "=1.0.13-dev" }
+southstar-http-wire = { path = "../http-wire", version = "=1.0.13-dev" }
+southstar-url = { path = "../url", version = "=1.0.13-dev" }
 flate2 = { version = "1.1", default-features = false, features = ["zlib-rs"] }
 brotli-decompressor = { version = "6", optional = true, default-features = false, features = ["std"] }
 ruzstd = { version = "0.9", optional = true, default-features = false, features = ["std"] }
 ml-kem = { version = "0.3.2", default-features = false, features = ["zeroize"] }
 ring = { version = "0.17.14", default-features = false }
 rustls = { version = "0.23.46", default-features = false, features = ["ring", "std", "tls12"] }
+webpki = { package = "rustls-webpki", version = "0.103.17", default-features = false, features = ["ring", "std"] }
 zeroize = { version = "1.8", default-features = false }
 
 [features]

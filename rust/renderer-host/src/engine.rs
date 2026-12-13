@@ -32,8 +32,8 @@ pub struct Favicon {
     pub pixels: Vec<u8>,
 }
 
-pub fn fetch_favicon(url: &CStr) -> Option<Favicon> {
-    let resp = southstar_net::fetch_blocking(url)?;
+pub fn fetch_favicon(url: &CStr, page_url: Option<&CStr>) -> Option<Favicon> {
+    let resp = southstar_net::fetch_blocking(url, page_url)?;
     let body = resp
         .body()
         .filter(|body| resp.status() < 400 && !body.is_empty())?;

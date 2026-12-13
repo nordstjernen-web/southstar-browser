@@ -10,6 +10,8 @@ use thin_vec::ThinVec;
 impl ByteCompiler<'_> {
     pub(crate) fn compile_object_literal(&mut self, literal: &ObjectLiteral, dst: &Register) {
         self.bytecode.emit_store_empty_object(dst.variable());
+        let cached =
+            !self.json_parse && literal.properties().len() <= Self::CACHED_LITERAL_PROPERTIES;
 
         for property in literal.properties() {
             match property {
@@ -17,11 +19,7 @@ impl ByteCompiler<'_> {
                     let value = self.register_allocator.alloc();
                     self.access_get(Access::Variable { name: *ident }, &value);
                     let index = self.get_or_insert_name(ident.sym());
-                    self.bytecode.emit_define_own_property_by_name(
-                        dst.variable(),
-                        value.variable(),
-                        index.into(),
-                    );
+                    self.emit_define_own_property(dst, &value, index, cached);
                     self.register_allocator.dealloc(value);
                 }
                 PropertyDefinition::Property(name, expr) => match name {
@@ -33,11 +31,7 @@ impl ByteCompiler<'_> {
                                 .emit_set_prototype(dst.variable(), value.variable());
                         } else {
                             let index = self.get_or_insert_name(name.sym());
-                            self.bytecode.emit_define_own_property_by_name(
-                                dst.variable(),
-                                value.variable(),
-                                index.into(),
-                            );
+                            self.emit_define_own_property(dst, &value, index, cached);
                         }
                         self.register_allocator.dealloc(value);
                     }
@@ -88,11 +82,7 @@ impl ByteCompiler<'_> {
                                     index.into(),
                                 ),
                                 MethodKind::Ordinary => {
-                                    self.bytecode.emit_define_own_property_by_name(
-                                        dst.variable(),
-                                        method.variable(),
-                                        index.into(),
-                                    );
+                                    self.emit_define_own_property(dst, &method, index, cached);
                                 }
                             }
                             self.register_allocator.dealloc(method);

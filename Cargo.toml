@@ -90,7 +90,6 @@ members = [
     "rust/js-services",
     "rust/js-shadow",
     "rust/js-storage",
-    "rust/js-temporal",
     "rust/js-text",
     "rust/js-top-layer",
     "rust/js-traversal",
@@ -155,7 +154,6 @@ members = [
     "rust/url",
     "rust/video",
     "rust/video-helper",
-    "rust/watchdog",
     "rust/webaudio",
     "rust/webcrypto",
     "rust/webgl",
@@ -169,7 +167,7 @@ members = [
 exclude = ["third_party"]
 
 [workspace.package]
-version = "1.0.12-dev"
+version = "1.0.13-dev"
 edition = "2024"
 rust-version = "1.100"
 license = "LicenseRef-NSL-1.0 OR GPL-3.0-or-later"

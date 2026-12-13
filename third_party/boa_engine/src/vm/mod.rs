@@ -12,7 +12,7 @@ use crate::{
     },
     environments::EnvironmentStack,
     error::RuntimeLimitError,
-    object::JsFunction,
+    object::{JsFunction, internal_methods::ConstructorPrototypeSlots},
     realm::Realm,
     script::Script,
     vm::opcode::{OPCODE_HANDLERS, OPCODE_HANDLERS_BUDGET},
@@ -108,6 +108,9 @@ pub struct Vm {
 
     /// Empty argument vectors of finished native calls, reused by the next ones.
     argument_buffers: Vec<Vec<JsValue>>,
+
+    /// Where constructors keep their `prototype` property, for `new`.
+    pub(crate) constructor_prototypes: ConstructorPrototypeSlots,
 
     /// Number of nested host calls that re-enter the VM via `Context::run()`.
     ///
@@ -475,6 +478,7 @@ impl Vm {
             native_script_realm: None,
             native_constructor_receiver: JsValue::undefined(),
             argument_buffers: Vec::new(),
+            constructor_prototypes: ConstructorPrototypeSlots::default(),
             host_call_depth: 0,
             shadow_stack: ShadowStack::default(),
             interrupt_handler: None,

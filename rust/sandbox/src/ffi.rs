@@ -224,6 +224,7 @@ mod linux {
     use super::{
         EXEC_DIRS, WRITABLE_DIRS, build_filename, dirname, download_dir, env_flag, file_test,
         getenv, glib_dir, gpu_devices_allowed, info, is_renderer, own_dir, remembered, strerror,
+        warning,
     };
     use crate::landlock::{self, Access};
     use core::ffi::{c_char, c_int, c_long, c_void};
@@ -239,6 +240,22 @@ mod linux {
     const LANDLOCK_CREATE_RULESET_VERSION: u32 = 1;
     const LANDLOCK_RULE_PATH_BENEATH: c_int = 1;
     const O_PATH: c_int = 0o10000000;
+    #[cfg(any(
+        target_arch = "arm",
+        target_arch = "aarch64",
+        target_arch = "powerpc",
+        target_arch = "powerpc64",
+        target_arch = "m68k"
+    ))]
+    const O_DIRECTORY_NOFOLLOW: c_int = 0o40000 | 0o100000;
+    #[cfg(not(any(
+        target_arch = "arm",
+        target_arch = "aarch64",
+        target_arch = "powerpc",
+        target_arch = "powerpc64",
+        target_arch = "m68k"
+    )))]
+    const O_DIRECTORY_NOFOLLOW: c_int = 0o200000 | 0o400000;
     pub(super) const PR_SET_NO_NEW_PRIVS: c_int = 38;
     const ENOSYS: c_int = 38;
     const EOPNOTSUPP: c_int = 95;
@@ -279,12 +296,14 @@ mod linux {
     }
 
     pub(super) fn require_or_die(what: &str) {
-        if !env_flag(c"NS_REQUIRE_SANDBOX") {
-            return;
+        if env_flag(c"NS_REQUIRE_SANDBOX") {
+            refuse_to_run(&format!("{what}, but NS_REQUIRE_SANDBOX is set"));
         }
-        let message = format!(
-            "southstar: {what}, but NS_REQUIRE_SANDBOX is set \u{2014} refusing to run untrusted content unconfined.\n"
-        );
+    }
+
+    pub(super) fn refuse_to_run(why: &str) -> ! {
+        let message =
+            format!("southstar: {why} \u{2014} refusing to run untrusted content unconfined.\n");
         let message = std::ffi::CString::new(message).unwrap_or_default();
         // SAFETY: the format is a literal "%s" and its one argument is a NUL-terminated string that outlives the call.
         unsafe { super::g_printerr(c"%s".as_ptr(), message.as_ptr()) };
@@ -311,18 +330,33 @@ mod linux {
         }
     }
 
+    fn open_path(path: &[u8], flags: c_int) -> std::io::Result<std::fs::File> {
+        std::fs::OpenOptions::new()
+            .read(true)
+            .custom_flags(flags)
+            .open(std::ffi::OsStr::from_bytes(path))
+    }
+
     struct Ruleset(OwnedFd);
 
     impl Ruleset {
         fn allow(&self, access: u64, path: &[u8]) {
-            let path = std::ffi::OsStr::from_bytes(path);
-            let Ok(file) = std::fs::OpenOptions::new()
-                .read(true)
-                .custom_flags(O_PATH)
-                .open(path)
-            else {
-                return;
-            };
+            if let Ok(file) = open_path(path, O_PATH) {
+                self.add(access, &file);
+            }
+        }
+
+        fn allow_own(&self, access: u64, path: &[u8]) {
+            match open_path(path, O_PATH | O_DIRECTORY_NOFOLLOW) {
+                Ok(file) => self.add(access, &file),
+                Err(error) => warning(&format!(
+                    "landlock: not granting access to {}: {error}; it must be a directory, not a symbolic link",
+                    String::from_utf8_lossy(path)
+                )),
+            }
+        }
+
+        fn add(&self, access: u64, file: &std::fs::File) {
             let rule = PathBeneathAttr {
                 allowed_access: access,
                 parent_fd: file.as_raw_fd(),
@@ -360,9 +394,22 @@ mod linux {
         }
     }
 
+    fn require_single_thread() {
+        let threads = std::fs::read_dir("/proc/self/task").map_or(1, Iterator::count);
+        if threads > 1 {
+            refuse_to_run(&format!(
+                "the renderer is running {threads} threads before its sandbox, and Landlock would confine only one"
+            ));
+        }
+    }
+
     pub(super) fn sandbox_init(self_exe: Option<&[u8]>) {
         if env_flag(c"NS_NO_SANDBOX") {
             return;
+        }
+        let renderer = is_renderer();
+        if renderer {
+            require_single_thread();
         }
         let abi = create_ruleset(None, LANDLOCK_CREATE_RULESET_VERSION);
         let access = Access::for_abi(abi);
@@ -413,7 +460,6 @@ mod linux {
         if gpu_devices_allowed() {
             allow_gpu_device_nodes(&rules, fs_read);
         }
-        let renderer = is_renderer();
         if !renderer && file_test(b"/dev/snd", glib::FILE_TEST_IS_DIR) {
             rules.allow(fs_read | landlock::WRITE_FILE, b"/dev/snd");
         }
@@ -458,27 +504,24 @@ mod linux {
         }
         if let Some(runtime) = glib_dir(glib::user_runtime_dir) {
             if renderer {
-                rules.allow(fs_rw, &own_dir(&runtime, &[b"southstar"]));
+                rules.allow_own(fs_rw, &own_dir(&runtime, &[b"southstar"]));
             } else {
                 rules.allow(fs_rw, &runtime);
             }
         }
         if let Some(config) = &config {
             if renderer {
-                rules.allow(fs_read, &own_dir(config, &[b"southstar"]));
-                rules.allow(fs_rw, &own_dir(config, &[b"southstar", b"cookies"]));
+                rules.allow_own(fs_read, &own_dir(config, &[b"southstar"]));
+                rules.allow_own(fs_rw, &own_dir(config, &[b"southstar", b"cookies"]));
             } else {
-                rules.allow(fs_rw, &own_dir(config, &[b"southstar"]));
+                rules.allow_own(fs_rw, &own_dir(config, &[b"southstar"]));
             }
         }
         for base in [&data, &cache].into_iter().flatten() {
-            rules.allow(fs_rw, &own_dir(base, &[b"southstar"]));
+            rules.allow_own(fs_rw, &own_dir(base, &[b"southstar"]));
         }
         if !renderer && let Some(state) = glib_dir(glib::user_state_dir) {
-            rules.allow(fs_rw, &own_dir(&state, &[b"southstar"]));
-        }
-        if let Some(cache) = &cache {
-            rules.allow(fs_rw, &own_dir(cache, &[b"southstar", b"cache"]));
+            rules.allow_own(fs_rw, &own_dir(&state, &[b"southstar"]));
         }
 
         let downloads = match download_dir().filter(|dir| !dir.is_empty()) {
@@ -574,7 +617,7 @@ mod linux {
 
 #[cfg(all(target_os = "linux", feature = "seccomp"))]
 mod seccomp {
-    use super::linux::{errno, require_or_die, set_no_new_privs};
+    use super::linux::{errno, refuse_to_run, require_or_die, set_no_new_privs};
     use super::{info, is_renderer, strerror, warning};
     use core::ffi::{c_char, c_int, c_uint, c_void};
     use core::ptr::{self, NonNull};
@@ -586,6 +629,7 @@ mod seccomp {
     const SCMP_FLTATR_CTL_TSYNC: c_int = 4;
     const SCMP_CMP_MASKED_EQ: c_int = 7;
     const SCMP_CMP_NE: c_int = 1;
+    const SCMP_CMP_EQ: c_int = 4;
     const NR_SCMP_ERROR: c_int = -1;
     const TIOCSTI: u64 = 0x5412;
     const TIOCLINUX: u64 = 0x541C;
@@ -749,6 +793,25 @@ mod seccomp {
         }
     }
 
+    fn equals(arg: c_uint, value: u64) -> ArgCmp {
+        ArgCmp {
+            arg,
+            op: SCMP_CMP_EQ,
+            datum_a: value,
+            datum_b: 0,
+        }
+    }
+
+    fn allow(filter: &Filter, name: &str, nr: c_int) {
+        if !(is_renderer() && name == "prlimit64") {
+            filter.add(SCMP_ACT_ALLOW, nr, &[]);
+            return;
+        }
+        for own in [0, u64::from(std::process::id())] {
+            filter.add(SCMP_ACT_ALLOW, nr, &[equals(0, own)]);
+        }
+    }
+
     fn confine_renderer(filter: &Filter) -> c_int {
         let pid = u64::from(std::process::id());
         let mut rules: Vec<(&str, u32, Vec<ArgCmp>)> = Vec::new();
@@ -768,11 +831,6 @@ mod seccomp {
         for name in OWN_PROCESS_ONLY {
             rules.push((name, SCMP_ACT_ERRNO_EPERM, vec![differs(0, pid)]));
         }
-        rules.push((
-            "prlimit64",
-            SCMP_ACT_ERRNO_EPERM,
-            vec![differs(0, 0), differs(0, pid)],
-        ));
         rules.push(("sched_setattr", SCMP_ACT_ERRNO_EPERM, vec![differs(0, 0)]));
         rules.push(("setpriority", SCMP_ACT_ERRNO_EPERM, vec![differs(1, 0)]));
         for (name, action, compare) in rules {
@@ -815,10 +873,13 @@ mod seccomp {
             };
             rc = filter.add(SCMP_ACT_ERRNO_EPERM, nr, &[compare]);
         }
-        if rc == 0 {
-            rc = filter.load();
+        if rc != 0 {
+            refuse_to_run(&format!(
+                "libseccomp rejected a seccomp argument filter rule ({})",
+                strerror(-rc)
+            ));
         }
-        rc
+        filter.load()
     }
 
     pub(super) fn init() {
@@ -850,7 +911,7 @@ mod seccomp {
             if nr == NR_SCMP_ERROR {
                 continue;
             }
-            filter.add(SCMP_ACT_ALLOW, nr, &[]);
+            allow(&filter, name, nr);
         }
         let rc = filter.load();
         if rc != 0 {
@@ -1210,10 +1271,6 @@ mod windows {
         let value = wide(value);
         // SAFETY: name and value are NUL-terminated UTF-16 strings that outlive the call.
         unsafe { SetEnvironmentVariableW(name.as_ptr(), value.as_ptr()) };
-    }
-
-    pub(super) fn allow_elevated_children() {
-        set_environment("NS_ALLOW_ROOT", "1");
     }
 
     fn launch(token: Handle, spawn: Spawn) -> bool {
@@ -1669,7 +1726,6 @@ pub fn refuse_root() -> bool {
         use std::io::Write;
         let _ = writeln!(std::io::stderr(), "southstar: {}", crate::ELEVATED_MESSAGE);
         if windows::ask_to_run_elevated(crate::ELEVATED_MESSAGE) {
-            windows::allow_elevated_children();
             warning("southstar: running as Administrator at the user's request");
             return true;
         }

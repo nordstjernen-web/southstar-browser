@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Build a redistributable Southstar Linux x86_64 release: the stripped,
 # LTO-optimised southstar binary plus the data files it needs at runtime,
-# zipped under dist/.
+# zipped under dist/. The build is profile-guided when llvm-profdata matching
+# rustc's LLVM is installed (NS_PGO=enabled requires it, NS_PGO=disabled skips it).
 set -euo pipefail
 
 log() { printf '[pack-linux] %s\n' "$*" >&2; }
@@ -47,7 +48,7 @@ esac
 
 if [ -z "${NS_SKIP_BUILD:-}" ]; then
     (cd "$ROOT" && CARGO_BUILD_JOBS=${NS_BUILD_JOBS:-${CARGO_BUILD_JOBS:-}} \
-        cargo xtask build \
+        cargo xtask build --pgo "${NS_PGO:-auto}" \
         ${NS_BUILD_DATE:+--build-date "$NS_BUILD_DATE"} \
         ${WEBGPU_ARGS[@]+"${WEBGPU_ARGS[@]}"})
 fi
