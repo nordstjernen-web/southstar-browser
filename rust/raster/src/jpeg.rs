@@ -15,7 +15,7 @@ pub fn decode(data: &[u8]) -> Option<Canvas> {
     let options = DecoderOptions::default()
         .set_max_width(MAX_DIM as usize)
         .set_max_height(MAX_DIM as usize)
-        .set_strict_mode(true)
+        .set_strict_mode(false)
         .jpeg_set_out_colorspace(ColorSpace::RGB);
     let mut decoder = JpegDecoder::new_with_options(ZCursor::new(data), options);
     decoder.decode_headers().ok()?;
