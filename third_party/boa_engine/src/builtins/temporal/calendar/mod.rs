@@ -2,7 +2,7 @@
 
 use super::extract_from_temporal_type;
 use crate::{Context, JsNativeError, JsObject, JsResult, JsValue, js_string};
-use temporal_rs::{Calendar, parsers::parse_allowed_calendar_formats};
+use temporal_rs::{Calendar, parsers::TemporalParser};
 
 // -- `Calendar` Abstract Operations --
 
@@ -64,10 +64,10 @@ pub(crate) fn to_temporal_calendar_identifier(calendar_like: &JsValue) -> JsResu
     };
     // 3. Let identifier be ? ParseTemporalCalendarString(temporalCalendarLike).
     let calendar_id = calendar_id.to_std_string_escaped();
-    let identifier = match parse_allowed_calendar_formats(calendar_id.as_bytes()) {
-        Some([]) => return Ok(Calendar::ISO),
-        Some(identifier) => identifier,
-        None => calendar_id.as_bytes(),
+    let Some(identifier) =
+        TemporalParser::from_utf8(calendar_id.as_bytes()).parse_calendar_identifier()
+    else {
+        return Ok(Calendar::ISO);
     };
     // 4. Return ? CanonicalizeCalendar(identifier).
     canonicalize_calendar(identifier)

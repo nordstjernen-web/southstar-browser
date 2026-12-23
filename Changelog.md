@@ -3,6 +3,20 @@ Changelog:
 
 Southstar Browser 1.0.14-dev:
 ======
+* Dependencies updated. `Temporal` runs on temporal_rs 1.0 and
+  timezone_provider 1.0 (from 0.2.6), the first stable release of Boa's
+  Temporal library, ahead of Boa itself; the Boa fork also moves to itertools
+  0.16. Within their version ranges: zune-jpeg 0.5.17 (JPEG decoding), zlib-rs
+  0.6.10, smallvec 1.16.7, icu_locale 2.4.1, thiserror 2.0.23, cc 1.15.0, libc
+  0.2.192 and their companions. The Java build moves to maven-source-plugin
+  3.5.0.
+* JPEG images that are cut short or damaged are shown as far as they decode,
+  as in other browsers, instead of not at all, and chroma upsampling now gives
+  the same pixels as libjpeg.
+* `Temporal` uses the 2026 IANA time zone data, in which `CST6CDT`, `EST5EDT`,
+  `MST7MDT` and `PST8PDT` are zones of their own again rather than other names
+  for `America/Chicago`, `America/New_York`, `America/Denver` and
+  `America/Los_Angeles`; their current offsets are unchanged.
 
 Southstar Browser 1.0.13:
 ======
