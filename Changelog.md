@@ -3,6 +3,8 @@ Changelog:
 
 Southstar Browser 1.0.14-dev:
 ======
+* The source tree has the build file, threat model and guidelines that
+  Anthropic's OSS Scanner uses to look for vulnerabilities (`.oss-scanner/`).
 * Dependencies updated. `Temporal` runs on temporal_rs 1.0 and
   timezone_provider 1.0 (from 0.2.6), the first stable release of Boa's
   Temporal library, ahead of Boa itself; the Boa fork also moves to itertools
