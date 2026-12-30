@@ -3,6 +3,12 @@ Changelog:
 
 Southstar Browser 1.0.14-dev:
 ======
+* Dependencies updated within their version ranges: flate2 1.2.0 (gzip and
+  deflate decoding, still over zlib-rs), zune-jpeg 0.5.19 with zune-core 0.5.6
+  (JPEG decoding), serde_json 1.0.158, thiserror 2.0.27, bitflags 2.13.3, cc
+  1.16.0 and the macro crates syn 3.0.13, proc-macro2 1.0.113 and pastey 0.2.4.
+  A JPEG with an unknown Adobe color transform is now shown instead of
+  rejected.
 * The source tree has the build file, threat model and guidelines that
   Anthropic's OSS Scanner uses to look for vulnerabilities (`.oss-scanner/`).
 * Dependencies updated. `Temporal` runs on temporal_rs 1.0 and
