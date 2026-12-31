@@ -12,7 +12,7 @@ use southstar_js_engine::{ContextHandle, Scope, Value};
 use southstar_js_runtime::api;
 use southstar_js_runtime::api::Page;
 
-use crate::{blocking, compile, eval, hold, import_map, page, schedule};
+use crate::{blocking, compile, eval, fetch, hold, import_map, page, schedule};
 
 pub(crate) use southstar_js_runtime::api::ResourceInfo as PerfInfo;
 
@@ -393,6 +393,46 @@ impl Js {
         })
     }
 
+    pub(crate) fn import_allowed(self, scope: &Scope<'_>, url: &CStr, nonced: bool) -> bool {
+        let document = self
+            .document_url(scope)
+            .filter(|document| url_is_http_or_https(document))
+            .or_else(|| self.module_top_url());
+        api::with_realm_csp(self.0, scope.handle(), |csp| {
+            csp.is_none_or(|csp| csp.import_allowed(url, document.as_deref(), nonced))
+        })
+    }
+
+    pub(crate) fn note_nonced_script(self, script: Node, realm: Realm, name: &[u8]) {
+        let Some(nonce) = script.attr(c"nonce") else {
+            return;
+        };
+        let valid = api::with_node_csp(self.0, Some(script), |csp| {
+            csp.is_some_and(|csp| csp.script_nonce_valid(nonce.to_bytes()))
+        });
+        if valid {
+            self.add_nonced_script(realm.0, name);
+        }
+    }
+
+    fn add_nonced_script(self, realm: ContextHandle, name: &[u8]) {
+        page::with_page(self, |page| {
+            page.nonced_scripts.insert((realm, name.to_vec()));
+        });
+    }
+
+    fn resolving_import_from(self, scope: &Scope<'_>, base: &str) {
+        page::with_existing(self, |page| {
+            let importer = (scope.handle(), base.as_bytes().to_vec());
+            page.importer_nonced = page.nonced_scripts.contains(&importer);
+        });
+    }
+
+    fn take_importer_nonced(self) -> bool {
+        page::with_existing(self, |page| core::mem::take(&mut page.importer_nonced))
+            .unwrap_or(false)
+    }
+
     pub(crate) fn inline_script_allowed(
         self,
         script: Node,
@@ -514,6 +554,10 @@ pub(crate) struct FrameUrl(Option<api::UrlScope>);
 pub(crate) struct Realm(ContextHandle);
 
 impl Realm {
+    pub(crate) fn of(realm: ContextHandle) -> Realm {
+        Realm(realm)
+    }
+
     pub(crate) fn enter<R: Default>(self, f: impl FnOnce(&mut Scope<'_>) -> R) -> R {
         self.0.with(f).unwrap_or_default()
     }
@@ -609,6 +653,7 @@ pub fn nsr_js_module_normalize(
     name: &str,
 ) -> Result<String, Value> {
     let js = Js(Page::current(scope));
+    js.resolving_import_from(scope, base);
     let base = CString::new(base.replace('\0', "")).unwrap_or_default();
     let base = Some(base.as_c_str()).filter(|base| !base.is_empty());
     let name = CString::new(name.replace('\0', "")).unwrap_or_default();
@@ -626,5 +671,17 @@ pub fn nsr_js_module_load(
     let js = Js(Page::current(scope));
     let json = compile::attributes_type_is(scope, attributes, b"json");
     let name = CString::new(name.replace('\0', "")).unwrap_or_default();
-    eval::load_module(js, scope, &name, json)
+    let nonced = js.take_importer_nonced();
+    if !js.is_null() && !js.import_allowed(scope, &name, nonced) {
+        return Err(fetch::module_refused(
+            js,
+            scope,
+            &name,
+            fetch::IMPORT_BLOCKED,
+        ));
+    }
+    if nonced {
+        js.add_nonced_script(scope.handle(), name.to_bytes());
+    }
+    eval::load_module(js, scope, &name, json, nonced)
 }

@@ -385,8 +385,9 @@ fn is_https(url: Option<&CStr>) -> bool {
     url.is_some_and(|url| starts_with(url, b"https://"))
 }
 
+pub(crate) const IMPORT_BLOCKED: &[u8] = b"blocked by Content-Security-Policy script-src";
+
 fn module_request_refused(
-    js: Js,
     url: &CStr,
     document: Option<&CStr>,
     top_url: Option<&CStr>,
@@ -394,24 +395,25 @@ fn module_request_refused(
     if (is_https(document) || is_https(top_url)) && starts_with(url, b"http://") {
         return Some(b"mixed content");
     }
-    if !js.is_null() && !js.csp_allows(None, CSP_SCRIPT, url, top_url, None, false) {
-        return Some(b"blocked by Content-Security-Policy script-src");
-    }
     None
 }
 
 fn module_response_refused(
     js: Js,
+    scope: &Scope<'_>,
+    nonced: bool,
     url: &CStr,
     resp: &ffi::Response,
     json: bool,
-    document: Option<&CStr>,
-    top_url: Option<&CStr>,
+    (document, top_url): (Option<&CStr>, Option<&CStr>),
 ) -> Option<&'static [u8]> {
-    if let Some(final_url) = resp.final_url().filter(|final_url| *final_url != url)
-        && let Some(why) = module_request_refused(js, final_url, document, top_url)
-    {
-        return Some(why);
+    if let Some(final_url) = resp.final_url().filter(|final_url| *final_url != url) {
+        if let Some(why) = module_request_refused(final_url, document, top_url) {
+            return Some(why);
+        }
+        if !js.is_null() && !js.import_allowed(scope, final_url, nonced) {
+            return Some(IMPORT_BLOCKED);
+        }
     }
     if resp.status() != 200 {
         return Some(b"non-200 status");
@@ -433,7 +435,7 @@ fn module_response_refused(
     None
 }
 
-fn module_refused(js: Js, scope: &mut Scope<'_>, name: &CStr, why: &[u8]) -> Value {
+pub(crate) fn module_refused(js: Js, scope: &mut Scope<'_>, name: &CStr, why: &[u8]) -> Value {
     if !js.is_null() {
         js.log(&line(&[b"module ", name.to_bytes(), b": ", why]));
     }
@@ -446,6 +448,7 @@ pub(crate) fn module_source(
     scope: &mut Scope<'_>,
     name: &CStr,
     json: bool,
+    nonced: bool,
 ) -> Result<Vec<u8>, Value> {
     if over_limit(js, name) {
         return Err(scope.range_error("module load limit exceeded"));
@@ -478,7 +481,7 @@ pub(crate) fn module_source(
     }
     let top_url = js.module_top_url();
     let document = js.document_url(scope).or_else(|| top_url.clone());
-    if let Some(why) = module_request_refused(js, name, document.as_deref(), top_url.as_deref()) {
+    if let Some(why) = module_request_refused(name, document.as_deref(), top_url.as_deref()) {
         return Err(module_refused(js, scope, name, why));
     }
     count_load(js, true, 0);
@@ -490,11 +493,12 @@ pub(crate) fn module_source(
         && resp.error().is_none()
         && let Some(why) = module_response_refused(
             js,
+            scope,
+            nonced,
             name,
             resp,
             json,
-            document.as_deref(),
-            top_url.as_deref(),
+            (document.as_deref(), top_url.as_deref()),
         )
     {
         drop(fetched);

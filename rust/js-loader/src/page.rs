@@ -25,6 +25,8 @@ pub(crate) struct Page {
     pub module_load_capped: bool,
     pub lifecycle_tasks: Option<Vec<Task<'static>>>,
     pub prefetched: HashSet<Vec<u8>>,
+    pub nonced_scripts: HashSet<(southstar_js_engine::ContextHandle, Vec<u8>)>,
+    pub importer_nonced: bool,
 }
 
 thread_local! {

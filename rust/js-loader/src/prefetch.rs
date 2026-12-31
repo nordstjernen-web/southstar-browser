@@ -9,7 +9,7 @@ use std::ffi::CString;
 use southstar_js_engine::Scope;
 use southstar_js_runtime::api::Page as JsPage;
 
-use crate::ffi::{self, CSP_SCRIPT, Js};
+use crate::ffi::{self, Js};
 use crate::{import_map, page};
 
 const MAX_PREFETCHES: usize = 512;
@@ -157,7 +157,7 @@ pub(crate) fn imports(scope: &mut Scope<'_>, src: &[u8], name: &[u8]) {
         };
         if !ffi::url_is_http_or_https(&url)
             || (secure_page && url.to_bytes().starts_with(b"http://"))
-            || !js.csp_allows(None, CSP_SCRIPT, &url, top_url.as_deref(), None, false)
+            || !js.import_allowed(scope, &url, false)
             || !claim(js, &url)
         {
             continue;

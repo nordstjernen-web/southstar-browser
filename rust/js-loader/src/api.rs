@@ -94,6 +94,17 @@ pub fn run_script_element(js: Option<Page>, script: Node<'_>, origin: Option<&CS
     }
 }
 
+pub fn note_nonced_script(
+    js: Option<Page>,
+    script: Node<'_>,
+    realm: southstar_js_engine::ContextHandle,
+    name: &[u8],
+) {
+    if let Some(js) = live(js) {
+        js.note_nonced_script(script, crate::ffi::Realm::of(realm), name);
+    }
+}
+
 pub fn mark_scripts_already_started(root: Node<'_>) {
     scan::mark_scripts_already_started(root);
 }

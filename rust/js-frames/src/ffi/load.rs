@@ -330,6 +330,10 @@ pub(crate) fn evaluating<R>(
     api::frame_eval(js.ptr(), script, deadline_us, f)
 }
 
+pub(crate) fn note_nonced_script(js: Js, script: Node<'_>, realm: Ctx, name: &[u8]) {
+    southstar_js_loader::note_nonced_script(js.ptr(), script, realm.handle(), name);
+}
+
 pub(crate) fn purge_frame_callbacks(js: Js, frame: Node<'_>) {
     (api::lifecycle_hooks().purge_frame_rafs)(js.ptr(), frame);
     southstar_js_services::purge_frame_timers(js.ptr(), frame);

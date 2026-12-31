@@ -298,6 +298,7 @@ fn run_in_realm(js: Js, made: &FrameRealm, iframe: Option<Node<'_>>, sources: &[
             }
             let text = String::from_utf8_lossy(&source.text);
             let name = String::from_utf8_lossy(&source.url);
+            load::note_nonced_script(js, source.script, made.ctx, &source.url);
             load::evaluating(js, Some(source.script), deadline_us, || {
                 made.ctx.enter(|scope| {
                     if let Err(exception) = scope.eval_script(&text, &name) {
@@ -449,18 +450,28 @@ pub(crate) fn run(
             publish_realm_window(js, iframe, iframe_doc, &made.window, sandbox);
             run_in_realm(js, made, iframe, &collected.classic);
         }
-        _ if !isolated && !collected.concat.is_empty() => run_in_page_realm(
-            js,
-            &collected.concat,
-            &collected.exposed,
-            &PageRealmRun {
-                iframe_doc,
-                iframe_scope,
-                origin,
-                doc_url: doc_url.as_deref(),
-                sandbox,
-            },
-        ),
+        _ if !isolated && !collected.concat.is_empty() => {
+            for source in &collected.classic {
+                load::note_nonced_script(
+                    js,
+                    source.script,
+                    ffi::current_realm(js),
+                    origin.to_bytes(),
+                );
+            }
+            run_in_page_realm(
+                js,
+                &collected.concat,
+                &collected.exposed,
+                &PageRealmRun {
+                    iframe_doc,
+                    iframe_scope,
+                    origin,
+                    doc_url: doc_url.as_deref(),
+                    sandbox,
+                },
+            );
+        }
         _ => {}
     }
 
