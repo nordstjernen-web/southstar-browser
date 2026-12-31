@@ -13,7 +13,7 @@ use crate::ffi::load;
 use crate::ffi::{self, Js};
 use crate::page;
 use crate::realm::frame_of;
-use crate::sandbox;
+use southstar_dom::sandbox;
 
 const REFERER_NO_REFERRER: c_int = 0;
 const REFERER_SAME_ORIGIN: c_int = 1;

@@ -3,6 +3,8 @@
 //! Copyright 2026 Andreas Røsdal
 //! SPDX-License-Identifier: LicenseRef-NSL-1.0 OR GPL-3.0-or-later
 
+use std::ffi::{CStr, CString};
+
 use southstar_js_engine::{Scope, Value};
 
 use crate::bootstrap;
@@ -82,6 +84,16 @@ fn send(scope: &mut Scope<'_>, _this: &Value, args: &[Value], data: &[Value]) ->
     nsr_window_post_message_from(scope, target, source, given)
 }
 
+fn accessor_document(js: Js, accessor: &Value) -> Option<CString> {
+    frame_windows(js)
+        .iter()
+        .find(|(_, held)| held.same_object(accessor))
+        .and_then(|(frame, _)| ffi::frame_node(*frame))
+        .and_then(owner::document_node)
+        .and_then(|doc| southstar_dom::sandbox::requester(doc).map(CStr::to_owned))
+        .or_else(|| Some(crate::ffi::load::top_url(js)))
+}
+
 fn may_navigate(scope: &mut Scope<'_>, target: &Value, accessor: &Value) -> bool {
     let js = Js::of_ctx(ffi::scope_ctx(scope));
     let windows = frame_windows(js);
@@ -110,6 +122,9 @@ fn navigate(scope: &mut Scope<'_>, _this: &Value, args: &[Value], data: &[Value]
     if !location.is_object() {
         return Ok(Value::undefined());
     }
+    let js = Js::of_ctx(ffi::scope_ctx(scope));
+    let initiator = accessor_document(js, accessor);
+    page::with(js, |page| page.navigating_for = initiator);
     if scope.to_bool(replace) {
         if let Ok(method) = scope.get(&location, "replace")
             && scope.is_function(&method)
@@ -119,6 +134,7 @@ fn navigate(scope: &mut Scope<'_>, _this: &Value, args: &[Value], data: &[Value]
     } else {
         drop(scope.set(&location, "href", url.clone()));
     }
+    page::with(js, |page| page.navigating_for = None);
     Ok(Value::undefined())
 }
 

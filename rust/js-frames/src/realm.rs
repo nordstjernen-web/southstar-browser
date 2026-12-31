@@ -13,7 +13,7 @@ use crate::ffi::{self, Js};
 use crate::origin::CROSS_ORIGIN;
 use crate::owner;
 use crate::page::{self, Frame};
-use crate::sandbox;
+use southstar_dom::sandbox;
 
 pub(crate) struct FrameRealm {
     pub ctx: Ctx,

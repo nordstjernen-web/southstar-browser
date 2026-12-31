@@ -148,8 +148,11 @@ pub(crate) fn start_load(js: Js, el: Element, src: Option<&CStr>) {
     let old = with_page(js, |page| page.loads.insert(key(el), load.clone()));
     drop(old);
     let doc_base = ffi::doc_base(js, el);
-    let top_url = doc_base.as_deref().unwrap_or(&load.requested_url);
-    let img = ffi::cache_get(js, &load.requested_url, top_url, &load);
+    let document = southstar_dom::sandbox::requester(el)
+        .map(CStr::to_owned)
+        .or_else(|| ffi::realm_requester(js, realm))
+        .or(doc_base);
+    let img = ffi::cache_get(js, &load.requested_url, document.as_deref(), &load);
     load.img.set(img);
     if img.is_some_and(settled) {
         schedule_ready(&load);

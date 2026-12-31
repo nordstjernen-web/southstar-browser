@@ -96,6 +96,10 @@ pub fn navigation_initiator(headers: &[Vec<u8>]) -> Option<&[u8]> {
         .filter(|initiator| !initiator.is_empty())
 }
 
+pub fn document_line(document: &[u8]) -> Vec<u8> {
+    [b"X-ND-Document: ", document].concat()
+}
+
 pub fn requesting_document<'a>(
     headers: &'a [Vec<u8>],
     top_url: Option<&'a [u8]>,

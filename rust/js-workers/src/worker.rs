@@ -1294,6 +1294,7 @@ pub(crate) struct Resolved {
     pub inline_script: Option<String>,
     pub fails: bool,
     pub opaque: bool,
+    pub owner_opaque: bool,
     pub is_module: bool,
     pub name: Option<String>,
     pub current: Option<String>,
@@ -1323,7 +1324,8 @@ pub(crate) fn resolve_script(
     let raw = scope.to_string(raw)?;
     let mut inline_script = None;
     let mut fails = false;
-    let mut opaque = false;
+    let owner_opaque = ffi::caller_is_opaque(js, scope);
+    let mut opaque = owner_opaque;
     let base = ffi::doc_base_url(js).filter(|b| !b.is_empty());
     let url = if raw.starts_with("blob:") {
         match ffi::blob_url_lookup(js, &raw, base.as_deref()) {
@@ -1356,6 +1358,9 @@ pub(crate) fn resolve_script(
     }
     let name = option_string(scope, options, "name");
     let current = ffi::current_url(js);
+    if owner_opaque && inline_script.is_none() {
+        fails = true;
+    }
     if inline_script.is_none()
         && !fails
         && let Err(error) = script_url_allowed(current.as_deref(), &url, false)
@@ -1373,6 +1378,7 @@ pub(crate) fn resolve_script(
         inline_script,
         fails,
         opaque,
+        owner_opaque,
         is_module,
         name,
         current,

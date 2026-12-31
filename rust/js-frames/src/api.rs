@@ -7,14 +7,14 @@ use std::ffi::CStr;
 use std::rc::Rc;
 
 use southstar_csp::Csp;
-use southstar_dom::Node;
+use southstar_dom::{Node, sandbox};
 use southstar_js_engine::{ContextHandle, Scope, Value};
 use southstar_js_runtime::api::Page;
 
 use crate::ffi::ctx::Ctx;
 use crate::ffi::{Js, frame_node, scope_ctx};
 use crate::realm::frame_of;
-use crate::{cloner, origin, owner, page, pristine, queue, realm, sandbox, schedule};
+use crate::{cloner, origin, owner, page, pristine, queue, realm, schedule};
 
 fn live(js: Option<Page>) -> Option<Js> {
     let js = Js::of(js);

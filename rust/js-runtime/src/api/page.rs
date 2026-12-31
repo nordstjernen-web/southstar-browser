@@ -164,6 +164,27 @@ pub fn realm_url(js: Option<Page>, realm: ContextHandle) -> Option<CString> {
     scopes::realm_url(Js::of(js)?, realm)
 }
 
+pub fn realm_is_opaque(js: Option<Page>, realm: ContextHandle) -> bool {
+    let Some(js) = Js::of(js) else {
+        return false;
+    };
+    let frame = (!realm.is_null()).then(|| scopes::frame_of_realm(js, realm));
+    match frame.flatten() {
+        Some(frame) => southstar_dom::sandbox::origin_is_opaque(frame),
+        None => {
+            js.st().worker_host.borrow().is_some()
+                && js.st().document_origin.borrow().as_deref() == Some(c"null")
+        }
+    }
+}
+
+pub fn realm_requester(js: Option<Page>, realm: ContextHandle) -> Option<CString> {
+    if realm_is_opaque(js, realm) {
+        return Some(c"about:blank".to_owned());
+    }
+    realm_url(js, realm).or_else(|| page_url(js))
+}
+
 pub fn realm_document_url(js: Option<Page>, realm: ContextHandle) -> Option<CString> {
     let js = Js::of(js)?;
     if !realm.is_null() && realm != js.main_realm() {

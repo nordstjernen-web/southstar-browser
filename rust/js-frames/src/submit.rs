@@ -5,13 +5,13 @@
 
 use std::ffi::{CStr, CString};
 
-use southstar_dom::{Kind, Node, ancestors, ancestors_and_self, children};
+use southstar_dom::{Kind, Node, ancestors, ancestors_and_self, children, sandbox};
 
 use crate::ffi::ctx::Ctx;
 use crate::ffi::{self, Js, form, load};
 use crate::page::{self, Navigation};
 use crate::realm::frame_of;
-use crate::{sandbox, schedule};
+use crate::schedule;
 
 const MAX_DEPTH: usize = 512;
 
@@ -159,7 +159,7 @@ pub(crate) fn follow_link_target(js: Js, anchor: Node<'_>, url: &CStr) -> LinkTa
     }
     match to {
         Destination::Frame(frame) => {
-            navigate_frame(js, frame, url, None);
+            navigate_frame(js, frame, link_navigation(js, anchor, url));
             LinkTarget::Navigated
         }
         Destination::Page | Destination::Popup if frame_holding(doc).is_some() => LinkTarget::Top,
@@ -177,12 +177,14 @@ pub(crate) fn follow_link_in_own_frame(js: Js, anchor: Node<'_>, url: Option<&CS
     };
     let bytes = url.to_bytes();
     let loadable = load::is_http_or_https(Some(url))
-        || bytes.get(..5).is_some_and(|scheme| scheme.eq_ignore_ascii_case(b"data:"));
+        || bytes
+            .get(..5)
+            .is_some_and(|scheme| scheme.eq_ignore_ascii_case(b"data:"));
     let shown = document_url(js, doc);
     let fragment_only = bytes.contains(&b'#')
         && shown.is_some_and(|shown| without_fragment(&shown) == without_fragment(url));
     if loadable && !fragment_only {
-        navigate_frame(js, own, url, None);
+        navigate_frame(js, own, link_navigation(js, anchor, url));
     }
     true
 }
@@ -230,12 +232,23 @@ pub(crate) fn may_open_popup(js: Js, realm: Option<Ctx>) -> bool {
     }
 }
 
-pub(crate) fn navigate_frame(js: Js, frame: Node<'_>, url: &CStr, form_body: Option<Vec<u8>>) {
+fn requesting_document(js: Js, node: Node<'_>) -> Option<CString> {
+    sandbox::requester(node)
+        .map(CStr::to_owned)
+        .or_else(|| Some(load::top_url(js)))
+}
+
+fn link_navigation(js: Js, anchor: Node<'_>, url: &CStr) -> Navigation {
+    Navigation {
+        url: url.to_owned(),
+        form_body: None,
+        initiator: requesting_document(js, anchor),
+    }
+}
+
+pub(crate) fn navigate_frame(js: Js, frame: Node<'_>, navigation: Navigation) {
     page::update_frame(js, frame_of(frame), |entry| {
-        entry.navigation = Some(Navigation {
-            url: url.to_owned(),
-            form_body,
-        });
+        entry.navigation = Some(navigation);
     });
     schedule::schedule(js, frame, true);
 }
@@ -288,6 +301,7 @@ fn navigation_for(
         return Some(Navigation {
             url: action,
             form_body: Some(data),
+            initiator: requesting_document(js, form_node),
         });
     }
     let mut url = without_query_or_fragment(&action).to_vec();
@@ -296,6 +310,7 @@ fn navigation_for(
     Some(Navigation {
         url: CString::new(url).ok()?,
         form_body: None,
+        initiator: requesting_document(js, form_node),
     })
 }
 
@@ -322,7 +337,7 @@ pub(crate) fn submit_into_frame(js: Js, form_node: Node<'_>, submitter: Option<N
         return false;
     };
     if let Some(navigation) = navigation_for(js, form_node, submitter, doc) {
-        navigate_frame(js, frame, &navigation.url, navigation.form_body);
+        navigate_frame(js, frame, navigation);
     }
     true
 }

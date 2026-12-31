@@ -357,6 +357,7 @@ fn send(scope: &mut Scope<'_>, this: &Value, args: &[Value]) -> JsResult {
     let js = Js::of(scope);
     let csp_realm = Realm::caller(scope);
     let page = js.document_url(csp_realm);
+    let requester = js.requester(csp_realm);
     let resolved = page
         .as_deref()
         .and_then(|page| ffi::url_resolve(Some(page), &url))
@@ -367,7 +368,7 @@ fn send(scope: &mut Scope<'_>, this: &Value, args: &[Value]) -> JsResult {
         timeline: js.main_context(),
         obj: this.clone(),
         url: resolved.clone(),
-        origin_url: page.clone(),
+        origin_url: requester.clone(),
         start_ms: js.perf_now_ms(),
         generation: generation(scope, this),
     };
@@ -384,7 +385,7 @@ fn send(scope: &mut Scope<'_>, this: &Value, args: &[Value]) -> JsResult {
             }
         }
     }
-    if ffi::url_same_origin(page.as_deref(), Some(&resolved)) {
+    if ffi::url_same_origin(requester.as_deref(), Some(&resolved)) {
         lines.push(b"X-Requested-With: XMLHttpRequest".to_vec());
     }
     let id = crate::next_id();
@@ -435,7 +436,7 @@ fn send(scope: &mut Scope<'_>, this: &Value, args: &[Value]) -> JsResult {
         let request = Request {
             url: cstring(&resolved),
             top: js.partition_url().as_deref().map(cstring),
-            document: page.as_deref().map(cstring),
+            document: requester.as_deref().map(cstring),
             method: cstring(method.as_deref().unwrap_or(b"GET")),
             has_body: body.is_some(),
             body: body.unwrap_or_default(),
@@ -449,7 +450,7 @@ fn send(scope: &mut Scope<'_>, this: &Value, args: &[Value]) -> JsResult {
         };
         let cross_origin = (crate::ascii_starts_with(&resolved, b"http://")
             || crate::ascii_starts_with(&resolved, b"https://"))
-            && !ffi::url_same_origin(page.as_deref(), Some(&resolved));
+            && !ffi::url_same_origin(requester.as_deref(), Some(&resolved));
         let credentialed = matches!(request.credentials, Credentials::Include);
         let preflight = cross_origin
             .then(|| {
@@ -461,7 +462,7 @@ fn send(scope: &mut Scope<'_>, this: &Value, args: &[Value]) -> JsResult {
             })
             .flatten()
             .filter(|preflight| {
-                !preflight.cached(request.url.as_bytes(), page.as_deref(), credentialed)
+                !preflight.cached(request.url.as_bytes(), requester.as_deref(), credentialed)
             });
         match preflight {
             None => request.send(None, move |resp, error| {
@@ -476,7 +477,7 @@ fn send(scope: &mut Scope<'_>, this: &Value, args: &[Value]) -> JsResult {
                 check.send(None, move |resp, _error| {
                     if preflight.passed(
                         &resp,
-                        page.as_deref(),
+                        requester.as_deref(),
                         request.url.as_bytes(),
                         credentialed,
                     ) {

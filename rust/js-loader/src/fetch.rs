@@ -6,6 +6,7 @@
 use core::ffi::CStr;
 
 use southstar_dom::Node;
+use southstar_dom::sandbox::requester;
 use southstar_js_engine::{Scope, Value};
 
 use crate::eval::ScriptKind;
@@ -106,7 +107,7 @@ fn run_external(
         return;
     }
     let info = js.element_perf_info(n);
-    let fetched = js.fetch(&abs_url, origin, true, c"script", &info);
+    let fetched = js.fetch(&abs_url, (origin, requester(n)), true, c"script", &info);
     let redirected = fetched
         .response
         .as_ref()
@@ -286,7 +287,7 @@ pub(crate) fn load_stylesheet_element(js: Js, n: Node, origin: Option<&CStr>) {
         js.log(&line(&[b"CSP blocked: stylesheet ", abs_url.to_bytes()]));
     } else {
         let info = js.element_perf_info(n);
-        let fetched = js.fetch(&abs_url, origin, false, c"link", &info);
+        let fetched = js.fetch(&abs_url, (origin, requester(n)), false, c"link", &info);
         if fetched
             .response
             .as_ref()
@@ -467,7 +468,9 @@ pub(crate) fn module_source(
     }
     count_load(js, true, 0);
     let info = js.module_perf_info(scope.handle());
-    let fetched = js.fetch(name, top_url.as_deref(), !json, c"script", &info);
+    let requester = js.module_document(scope);
+    let from = (top_url.as_deref(), requester.as_deref());
+    let fetched = js.fetch(name, from, !json, c"script", &info);
     if let Some(resp) = &fetched.response
         && resp.error().is_none()
         && let Some(why) = module_response_refused(

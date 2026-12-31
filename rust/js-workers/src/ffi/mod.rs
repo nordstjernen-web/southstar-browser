@@ -528,6 +528,10 @@ pub(crate) fn url_origin_from(url: &str) -> Option<String> {
     southstar_url::bytes::origin_from(without_nul(url).as_bytes()).map(lossy)
 }
 
+pub(crate) fn caller_is_opaque(js: Js, scope: &mut Scope<'_>) -> bool {
+    api::realm_is_opaque(js.page(), scope.calling_frame_handle())
+}
+
 pub(crate) fn url_same_origin(a: &str, b: &str) -> bool {
     southstar_url::bytes::same_origin(without_nul(a).as_bytes(), without_nul(b).as_bytes())
 }

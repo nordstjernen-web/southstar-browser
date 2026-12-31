@@ -360,7 +360,12 @@ pub fn fetch_hop(f: &Fetch, location: &mut Option<Vec<u8>>) -> Result<Response, 
 
     let cookies_allowed = request_http
         && request::credentials_permit(f.headers, &url, document)
-        && credentials::cookies_allowed(&url, f.top_url, &partition);
+        && credentials::cookies_allowed(
+            &url,
+            f.top_url,
+            document.filter(|_| !is_navigation),
+            &partition,
+        );
     let cookie_jar = if cookies_allowed {
         storage::cookie_jar_path(Some(&partition), false)
     } else {

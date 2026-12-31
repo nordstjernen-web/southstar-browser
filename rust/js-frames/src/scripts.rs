@@ -18,7 +18,7 @@ use crate::origin::{self, CROSS_ORIGIN};
 use crate::page;
 use crate::realm::{self, FrameRealm, frame_of};
 use crate::restore;
-use crate::sandbox;
+use southstar_dom::sandbox;
 
 const ALREADY_STARTED: &CStr = c"data-nd-script-already-started";
 const EXPOSE_SCAN_CAP: usize = 131072;

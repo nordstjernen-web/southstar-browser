@@ -105,6 +105,7 @@ pub fn linked_css_text(url: &[u8]) -> Option<Vec<u8>> {
 pub struct CssFetch<'a> {
     pub url: &'a CStr,
     pub top_url: Option<&'a CStr>,
+    pub document: Option<&'a CStr>,
     pub strict_mime: bool,
     pub initiator: &'static CStr,
     pub render_blocking: bool,
@@ -128,7 +129,7 @@ pub fn fetch_css_bytes(f: &CssFetch, cache: Option<CssCache>) -> Option<ffi::Byt
         }
     }
     let start_us = southstar_glib::monotonic_us();
-    let resp = ffi::fetch_blocking_with_headers(f.url, f.top_url, Dest::Style);
+    let resp = ffi::fetch_blocking_with_headers(f.url, f.top_url, f.document, Dest::Style);
     if let Some(r) = &resp {
         let fetched = r.final_url().unwrap_or(f.url).to_bytes();
         record_redirect(
@@ -360,7 +361,7 @@ pub fn collect_wanted_images(
             if cache.peek(&abs) || wanted.contains(&abs) {
                 continue;
             }
-            wanted.add(&abs);
+            wanted.add(&abs, dom.and_then(southstar_dom::sandbox::requester));
         }
     }
     WantedImages {

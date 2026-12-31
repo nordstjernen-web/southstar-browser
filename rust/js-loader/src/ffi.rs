@@ -430,11 +430,23 @@ impl Js {
         (api::workers_hooks().host_base_url)(self.0)
     }
 
-    pub(crate) fn prefetch_script(self, url: &CStr, top_url: Option<&CStr>) {
-        let headers: Vec<Vec<u8>> = script_accept_headers()
+    pub(crate) fn module_document(self, scope: &Scope<'_>) -> Option<CString> {
+        api::realm_requester(self.0, scope.handle()).filter(|document| {
+            *document != api::top_url(self.0) && Some(document) != self.module_top_url().as_ref()
+        })
+    }
+
+    pub(crate) fn prefetch_script(
+        self,
+        url: &CStr,
+        top_url: Option<&CStr>,
+        document: Option<&CStr>,
+    ) {
+        let mut headers: Vec<Vec<u8>> = script_accept_headers()
             .iter()
             .map(|line| line.to_bytes().to_vec())
             .collect();
+        headers.extend(document.map(|document| southstar_net::document_line(document.to_bytes())));
         let request = southstar_net::FetchRequest {
             url: url.to_bytes(),
             top_url: top_url.map(CStr::to_bytes),
@@ -456,16 +468,18 @@ impl Js {
     pub(crate) fn fetch(
         self,
         url: &CStr,
-        top_url: Option<&CStr>,
+        (top_url, document): (Option<&CStr>, Option<&CStr>),
         script_accept: bool,
         initiator: &CStr,
         info: &PerfInfo,
     ) -> Fetched {
-        let headers = if script_accept {
+        let document = document.and_then(document_header);
+        let mut headers = if script_accept {
             script_accept_headers()
         } else {
             Vec::new()
         };
+        headers.extend(document.as_deref());
         let fetched = api::fetch_subresource(self.0, url, top_url, &headers, Some(initiator), info);
         Fetched {
             response: fetched.response.map(Response),
@@ -476,6 +490,10 @@ impl Js {
     pub(crate) fn with_main_scope<R>(self, f: impl FnOnce(&mut Scope<'_>) -> R) -> Option<R> {
         api::main_context(self.0).with(f)
     }
+}
+
+fn document_header(document: &CStr) -> Option<CString> {
+    CString::new(southstar_net::document_line(document.to_bytes())).ok()
 }
 
 fn script_accept_headers() -> Vec<&'static CStr> {

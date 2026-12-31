@@ -340,7 +340,13 @@ impl VideoCache {
             kind,
         } in outbox
         {
-            ffi::request(&url, top_url.as_deref(), move |resp| {
+            let dom = video
+                .upgrade()
+                .and_then(|video| Video(video).try_get()?.dom?.get());
+            let document = dom
+                .and_then(southstar_dom::sandbox::requester)
+                .map(CStr::to_bytes);
+            ffi::request(&url, (top_url.as_deref(), document), move |resp| {
                 on_fetched(self, &video, kind, &resp);
                 drop(resp);
                 self.flush_js();

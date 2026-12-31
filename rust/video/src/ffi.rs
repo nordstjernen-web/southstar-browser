@@ -165,11 +165,20 @@ pub fn box_fit(b: BoxRef<'_>) -> c_int {
     }
 }
 
-pub fn request(url: &[u8], top_url: Option<&[u8]>, done: impl FnOnce(Response) + 'static) {
+pub fn request(
+    url: &[u8],
+    (top_url, document): (Option<&[u8]>, Option<&[u8]>),
+    done: impl FnOnce(Response) + 'static,
+) {
+    let headers: Vec<Vec<u8>> = document
+        .map(southstar_net::document_line)
+        .into_iter()
+        .collect();
     let request = southstar_net::FetchRequest {
         url,
         top_url,
         method: Some(b"GET"),
+        headers: &headers,
         ..southstar_net::FetchRequest::default()
     };
     southstar_net::request_with(&request, None, move |outcome| done(Response(outcome.ok())));

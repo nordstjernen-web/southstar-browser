@@ -147,6 +147,7 @@ pub(crate) fn imports(scope: &mut Scope<'_>, src: &[u8], name: &[u8]) {
         return;
     }
     let top_url = js.module_top_url();
+    let document = js.module_document(scope);
     let secure_page = top_url
         .as_deref()
         .is_some_and(|top| top.to_bytes().starts_with(b"https://"));
@@ -161,6 +162,6 @@ pub(crate) fn imports(scope: &mut Scope<'_>, src: &[u8], name: &[u8]) {
         {
             continue;
         }
-        js.prefetch_script(&url, top_url.as_deref());
+        js.prefetch_script(&url, top_url.as_deref(), document.as_deref());
     }
 }
