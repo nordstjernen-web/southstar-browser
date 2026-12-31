@@ -907,6 +907,9 @@ mod seccomp {
         };
         filter.synchronize_threads();
         for name in crate::SECCOMP_ALLOWED {
+            if cfg!(target_arch = "x86") && is_renderer() && *name == "mmap" {
+                continue;
+            }
             let nr = resolve(name);
             if nr == NR_SCMP_ERROR {
                 continue;
