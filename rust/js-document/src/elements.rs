@@ -23,7 +23,7 @@ fn hidden_child(node: Element) -> bool {
 }
 
 fn this_or_current(scope: &Scope<'_>, this: &Value) -> Option<Element> {
-    ffi::unwrap_node(this).or_else(|| ffi::current_document(ffi::js_of(scope)))
+    ffi::unwrap_node(this).or_else(|| ffi::realm_document(scope))
 }
 
 fn root_node(scope: &Scope<'_>, this: &Value) -> Option<Element> {
@@ -226,12 +226,17 @@ pub fn get_active_element(scope: &mut Scope<'_>, this: &Value, _: &[Value]) -> J
     Ok(ffi::wrap_node(scope, active))
 }
 
-pub fn get_current_script(scope: &mut Scope<'_>, _: &Value, _: &[Value]) -> JsResult {
+pub fn get_current_script(scope: &mut Scope<'_>, this: &Value, _: &[Value]) -> JsResult {
     let js = ffi::js_of(scope);
     if js.is_null() {
         return Ok(Value::null());
     }
-    let script = ffi::current_script(js);
+    let doc = ffi::unwrap_node(this)
+        .filter(|node| node.kind() == Kind::Document)
+        .or_else(|| ffi::realm_document(scope));
+    let script = ffi::current_script(js).filter(|script| {
+        script.parent().is_none() || Some(southstar_dom::tree::document_root(*script)) == doc
+    });
     Ok(ffi::wrap_node(scope, script))
 }
 
