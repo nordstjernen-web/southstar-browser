@@ -462,9 +462,9 @@ pub(crate) fn shader_source(s: &mut Scope<'_>, this: &Value, a: &[Value]) -> JsR
     if let Some(source) = bytes(s, &a[1])
         && source.len() <= MAX_SHADER
     {
-        let checked = match essl::violation(&source, g.version) {
-            Some(reason) => essl::rejected_source(reason),
-            None => with_version_prefix(source),
+        let checked = match essl::checked(source, g.version) {
+            Ok(source) => with_version_prefix(source),
+            Err(reason) => essl::rejected_source(reason),
         };
         gl::shader_source(name(a, 0, KIND_SHADER), &checked);
     }
