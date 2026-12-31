@@ -49,7 +49,7 @@ pub fn set_title(scope: &mut Scope<'_>, this: &Value, args: &[Value]) -> JsResul
 }
 
 fn root_element_named(scope: &Scope<'_>, tag: &CStr) -> Option<Element> {
-    let doc = ffi::current_document(ffi::js_of(scope))?;
+    let doc = ffi::realm_document(scope)?;
     find_first_element(doc, tag)
 }
 
@@ -153,7 +153,6 @@ pub fn get_visibility_state(scope: &mut Scope<'_>, _: &Value, _: &[Value]) -> Js
 }
 
 pub fn get_compat_mode(scope: &mut Scope<'_>, _: &Value, _: &[Value]) -> JsResult {
-    let quirks =
-        ffi::current_document(ffi::js_of(scope)).is_some_and(|d| d.flags() & FLAG_QUIRKS != 0);
+    let quirks = ffi::realm_document(scope).is_some_and(|d| d.flags() & FLAG_QUIRKS != 0);
     Ok(scope.string(if quirks { "BackCompat" } else { "CSS1Compat" }))
 }

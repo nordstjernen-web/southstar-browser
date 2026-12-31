@@ -34,8 +34,7 @@ fn point_usable(x: f64, y: f64) -> bool {
     x.is_finite() && y.is_finite() && x >= 0.0 && y >= 0.0
 }
 
-fn frame_of(doc: Option<Element>) -> Option<Element> {
-    let doc = doc.filter(|d| d.kind() == Kind::Document)?;
+fn frame_of(doc: Element) -> Option<Element> {
     doc.parent().filter(|p| {
         (*p).is_tag(southstar_dom::Tag::Iframe) || (*p).is_tag(southstar_dom::Tag::Frame)
     })
@@ -60,25 +59,28 @@ fn frame_point(root: BoxRef<'_>, frame: Element, x: &mut f64, y: &mut f64) -> bo
 
 fn layout_point(
     scope: &mut Scope<'_>,
-    js: ffi::Js,
     root: BoxRef<'_>,
-    doc: Option<Element>,
+    doc: Element,
     x: &mut f64,
     y: &mut f64,
-) -> Option<Element> {
+) -> bool {
     if let Some(frame) = frame_of(doc) {
-        return if frame_point(root, frame, x, y) {
-            doc
-        } else {
-            None
-        };
+        return frame_point(root, frame, x, y);
     }
     if !point_in_hit_bounds(root, *x, *y) {
-        return None;
+        return false;
     }
     *x += window_scroll(scope, "scrollX");
     *y += window_scroll(scope, "scrollY");
-    ffi::current_doc(js)
+    true
+}
+
+fn searched_document(scope: &Scope<'_>, this: &Value) -> Option<Element> {
+    ffi::unwrap_node(this)
+        .and_then(|node| {
+            southstar_dom::ancestors_and_self(node).find(|n| n.kind() == Kind::Document)
+        })
+        .or_else(|| southstar_js_runtime::api::realm_document(scope))
 }
 
 fn owner_node(hit: Element, doc: Element) -> Option<Element> {
@@ -109,7 +111,10 @@ fn hit_node(scope: &mut Scope<'_>, this: &Value, mut x: f64, mut y: f64) -> Opti
     ffi::current_doc(js)?;
     ffi::flush_layout(js);
     let root = ffi::layout_root(js)?;
-    let doc = layout_point(scope, js, root, ffi::unwrap_node(this), &mut x, &mut y)?;
+    let doc = searched_document(scope, this)?;
+    if !layout_point(scope, root, doc, &mut x, &mut y) {
+        return None;
+    }
     let (hit, local_x, local_y) = ffi::hit_test_local(root, x, y)?;
     let hit_dom = ffi::box_dom(hit)?;
     let node = owner_node(hit_dom, doc)?;

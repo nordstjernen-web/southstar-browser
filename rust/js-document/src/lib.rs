@@ -40,5 +40,5 @@ pub(crate) fn document_for(scope: &Scope<'_>, this: &Value) -> Option<Element> {
     if let Some(node) = ffi::unwrap_node(this).filter(|n| n.kind() == Kind::Document) {
         return Some(node);
     }
-    ffi::current_document(ffi::js_of(scope))
+    ffi::realm_document(scope)
 }
