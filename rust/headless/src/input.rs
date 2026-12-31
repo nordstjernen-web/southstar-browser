@@ -272,6 +272,15 @@ fn click(fc: &Ctx, nav: &NavCapture, x: f64, y: f64) {
         submit_form_from(fc, nav, trigger);
         return;
     }
+    if let Some(js) = fc.js
+        && let Some(anchor) = ancestors_and_self(dom)
+            .chain(link.as_ref().and_then(|l| l.dom))
+            .find(|n| n.attr(c"href").is_some_and(|h| !h.is_empty()))
+        && js.follow_frame_link(anchor)
+    {
+        ffi::consume_mutated(Some(js));
+        return;
+    }
     if let (Some(img_node), Some(doc)) = (hit_img, fc.doc())
         && let Some(usemap) = img_node.attr(c"usemap").filter(|u| !u.is_empty())
         && let Some(href) =

@@ -376,6 +376,22 @@ pub(crate) fn log_line(js: Js, line: &[u8]) {
     api::log_line(js.ptr(), &c_string(line));
 }
 
+fn script_caller(scope: &mut Scope<'_>) -> Option<ContextHandle> {
+    scope.script_caller_handle()
+}
+
+pub(crate) fn may_navigate_page(scope: &mut Scope<'_>) -> bool {
+    let caller = script_caller(scope);
+    southstar_js_frames::may_navigate_page(js_of(scope).ptr(), caller)
+}
+
+pub(crate) fn may_open_popup(scope: &mut Scope<'_>) -> bool {
+    let caller = script_caller(scope);
+    let js = js_of(scope).ptr();
+    southstar_js_frames::may_open_popup(js, caller)
+        && southstar_js_frames::may_navigate_page(js, caller)
+}
+
 pub(crate) fn has_transient_activation(js: Js) -> bool {
     api::has_transient_activation(js.ptr())
 }

@@ -344,6 +344,10 @@ pub(crate) fn viewport_height() -> f64 {
     southstar_css::viewport().1
 }
 
+pub(crate) fn has_transient_activation(js: Js) -> bool {
+    api::has_transient_activation(js.ptr())
+}
+
 pub(crate) fn halted(js: Js) -> bool {
     api::halted(js.ptr())
 }

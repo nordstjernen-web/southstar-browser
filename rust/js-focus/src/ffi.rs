@@ -194,6 +194,11 @@ impl Js {
         api::navigate(self.ptr(), &c_string_until_nul(url), false);
     }
 
+    pub fn follow_link_in_own_frame(self, anchor: Element, url: Option<&[u8]>) -> bool {
+        let url = url.map(c_string_until_nul);
+        southstar_js_frames::follow_link_in_own_frame(self.ptr(), anchor, url.as_deref())
+    }
+
     pub fn follow_link_target(self, anchor: Element, url: &[u8]) -> LinkTarget {
         southstar_js_frames::follow_link_target(self.ptr(), anchor, &c_string_until_nul(url))
     }
@@ -472,4 +477,13 @@ fn forget_subtree(js: Option<Page>, root: Node<'_>) {
     if let Some(root) = root.downgrade().get() {
         crate::forget_subtree(Js::of(js), root);
     }
+}
+
+pub fn follow_frame_link(js: Option<Page>, link: Node<'_>) -> bool {
+    let js = Js(js);
+    !js.is_null()
+        && link
+            .downgrade()
+            .get()
+            .is_some_and(|link| crate::activation::follow_frame_link(js, link))
 }

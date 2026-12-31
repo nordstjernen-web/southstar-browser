@@ -163,6 +163,10 @@ impl Js {
         southstar_js_mutation::commit_change(self.handle(), el);
     }
 
+    pub fn follow_frame_link(self, link: Node<'_>) -> bool {
+        southstar_js_focus::follow_frame_link(self.page(), link)
+    }
+
     pub fn click_activate(self, node: Node<'_>) -> bool {
         southstar_js_forms::click_activate(self.handle(), node)
     }
@@ -230,6 +234,10 @@ pub fn note_pointer_input(js: Option<Js>, pointer: bool) {
 
 pub fn keyboard_activates(el: Node<'_>, key: Option<&CStr>) -> bool {
     key.is_some_and(|key| southstar_js_focus::keyboard_activates(el, key.to_bytes()))
+}
+
+pub fn hit_link_node(layout: BoxRef<'_>, x: f64, y: f64) -> Option<Node<'_>> {
+    southstar_layout_hit::hit_link(layout, x, y).and_then(|link| link.dom)
 }
 
 pub fn hit_link(layout: BoxRef<'_>, x: f64, y: f64) -> Option<&CStr> {

@@ -9,17 +9,19 @@ pub(crate) const ACTIVE: u32 = 1 << 0;
 pub(crate) const ALLOW_SCRIPTS: u32 = 1 << 1;
 pub(crate) const ALLOW_FORMS: u32 = 1 << 2;
 pub(crate) const ALLOW_SAME_ORIGIN: u32 = 1 << 3;
+const ALLOW_POPUPS: u32 = 1 << 4;
 pub(crate) const ALLOW_TOP_NAVIGATION: u32 = 1 << 6;
+const ALLOW_TOP_NAVIGATION_BY_USER: u32 = 1 << 7;
 const ALLOW_DOWNLOADS: u32 = 1 << 8;
 
 const TOKENS: &[(&[u8], u32)] = &[
     (b"allow-scripts", ALLOW_SCRIPTS),
     (b"allow-forms", ALLOW_FORMS),
     (b"allow-same-origin", ALLOW_SAME_ORIGIN),
-    (b"allow-popups", 1 << 4),
+    (b"allow-popups", ALLOW_POPUPS),
     (b"allow-modals", 1 << 5),
     (b"allow-top-navigation", ALLOW_TOP_NAVIGATION),
-    (b"allow-top-navigation-by-user-activation", 1 << 7),
+    (b"allow-top-navigation-by-user-activation", ALLOW_TOP_NAVIGATION_BY_USER),
     (b"allow-downloads", ALLOW_DOWNLOADS),
     (b"allow-popups-to-escape-sandbox", 1 << 9),
     (b"allow-pointer-lock", 1 << 10),
@@ -74,4 +76,16 @@ pub(crate) fn blocks_downloads(node: Node<'_>) -> bool {
 pub(crate) fn blocks_forms(node: Node<'_>) -> bool {
     let flags = effective(node);
     flags & ACTIVE != 0 && flags & ALLOW_FORMS == 0
+}
+
+pub(crate) fn blocks_popups(node: Node<'_>) -> bool {
+    let flags = effective(node);
+    flags & ACTIVE != 0 && flags & ALLOW_POPUPS == 0
+}
+
+pub(crate) fn blocks_page_navigation(node: Node<'_>, activated: bool) -> bool {
+    let flags = effective(node);
+    flags & ACTIVE != 0
+        && flags & ALLOW_TOP_NAVIGATION == 0
+        && !(activated && flags & ALLOW_TOP_NAVIGATION_BY_USER != 0)
 }

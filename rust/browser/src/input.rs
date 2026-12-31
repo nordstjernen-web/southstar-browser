@@ -660,6 +660,7 @@ fn dropdown_click(b: &NsBrowser, node: Node<'_>) -> bool {
 fn follow_link(b: &NsBrowser, node: Option<Node<'_>>, x: c_int, y: c_int) {
     let mut href = None;
     let mut download = None;
+    let mut link = None;
     let mut cur = node;
     while let Some(a) = cur {
         if href.is_some() {
@@ -670,6 +671,7 @@ fn follow_link(b: &NsBrowser, node: Option<Node<'_>>, x: c_int, y: c_int) {
         {
             href = Some(h);
             download = a.attr(c"download");
+            link = Some(a);
         }
         cur = a.parent();
     }
@@ -681,6 +683,21 @@ fn follow_link(b: &NsBrowser, node: Option<Node<'_>>, x: c_int, y: c_int) {
     let Some(href) = href.filter(|h| !h.is_empty()) else {
         return;
     };
+    let link = link.or_else(|| {
+        let near = b
+            .layout()
+            .and_then(|l| ffi::hit_link_node(l, f64::from(x), f64::from(y)))
+            .or(node)?;
+        southstar_dom::ancestors_in_document(near)
+            .find(|a| hit::is_hyperlink(*a))
+            .or(Some(near))
+    });
+    if let (Some(js), Some(link)) = (b.js(), link)
+        && js.follow_frame_link(link)
+    {
+        b.dirty.set(true);
+        return;
+    }
     match download {
         Some(filename) => callbacks::js_download(b, href, Some(filename)),
         None => b.pending_nav.adopt(callbacks::resolve_navigation(b, href)),

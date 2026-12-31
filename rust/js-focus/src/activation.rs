@@ -89,7 +89,7 @@ fn activate_label(js: Js, label: Element, target: Element) {
     let by_for = label
         .attr(c"for")
         .filter(|id| !id.is_empty())
-        .zip(js.current_document())
+        .zip(crate::owner_document(label))
         .and_then(|(id, doc)| southstar_dom::index::find_by_id(doc, id))
         .filter(|&t| ffi::is_labelable(t));
     let Some(control) = by_for.or_else(|| ffi::first_labelable_descendant(label)) else {
@@ -107,7 +107,7 @@ fn follow_in_iframe(scope: &mut Scope<'_>, el: Element, href: &[u8]) -> bool {
     let Some(iframe) = ancestors(el).find(|&p| named_any(p, &["iframe", "frame"])) else {
         return false;
     };
-    if !iframe.has_js_wrapper() || href.is_empty() {
+    if href.is_empty() {
         return false;
     }
     let window = ffi::frame_realm_window(scope, iframe);
@@ -196,7 +196,8 @@ fn activate_link(scope: &mut Scope<'_>, js: Js, act: Element) {
             LinkTarget::Unhandled => {}
         }
     }
-    if follow_in_iframe(scope, act, &href) {
+    if follow_in_iframe(scope, act, &href) || js.follow_link_in_own_frame(act, resolved.as_deref())
+    {
         return;
     }
     if resolved
@@ -206,6 +207,14 @@ fn activate_link(scope: &mut Scope<'_>, js: Js, act: Element) {
         return;
     }
     js.navigate(&href);
+}
+
+pub(crate) fn follow_frame_link(js: Js, link: Element) -> bool {
+    if !ancestors(link).any(|p| named_any(p, &["iframe", "frame"])) {
+        return false;
+    }
+    js.scope(|scope| activate_link(scope, js, link));
+    true
 }
 
 pub(crate) fn activation_behavior(scope: &mut Scope<'_>, act: Element, target: Element) {

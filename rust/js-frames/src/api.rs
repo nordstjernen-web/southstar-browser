@@ -166,3 +166,15 @@ pub use crate::submit::LinkTarget;
 pub fn follow_link_target(js: Option<Page>, anchor: Node<'_>, url: &CStr) -> LinkTarget {
     crate::submit::follow_link_target(Js::of(js), anchor, url)
 }
+
+pub fn follow_link_in_own_frame(js: Option<Page>, anchor: Node<'_>, url: Option<&CStr>) -> bool {
+    crate::submit::follow_link_in_own_frame(Js::of(js), anchor, url)
+}
+
+pub fn may_navigate_page(js: Option<Page>, realm: Option<ContextHandle>) -> bool {
+    crate::submit::may_navigate_page(Js::of(js), realm.and_then(Ctx::from_handle))
+}
+
+pub fn may_open_popup(js: Option<Page>, realm: Option<ContextHandle>) -> bool {
+    crate::submit::may_open_popup(Js::of(js), realm.and_then(Ctx::from_handle))
+}
