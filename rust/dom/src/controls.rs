@@ -580,7 +580,7 @@ pub fn value_missing(control: Node, value: Option<&CStr>, doc: Option<Node>) -> 
     }
     if input_type_is(control, "radio") {
         let name = control.attr(c"name").unwrap_or(c"");
-        let root = doc.unwrap_or_else(|| tree::root(control));
+        let root = doc.unwrap_or_else(|| tree::document_root(control));
         return !radio_group_has_checked(root, form_owner(control), name, 0);
     }
     value.is_none_or(CStr::is_empty)
@@ -876,12 +876,12 @@ pub fn form_owner(control: Node<'_>) -> Option<Node<'_>> {
             return None;
         }
         let tree_root = ancestors_and_self(control)
-            .find(|n| n.parent().is_none() || is_shadow_root(*n))
+            .find(|n| n.kind() == Kind::Document || n.parent().is_none() || is_shadow_root(*n))
             .unwrap_or(control);
         return index::find_by_id(tree_root, form_id)
             .filter(|owner| (*owner).is_tag(crate::Tag::Form));
     }
-    ancestors(control)
+    crate::ancestors_in_document(control)
         .take(MAX_DEPTH as usize)
         .take_while(|p| !is_shadow_root(*p))
         .find(|p| (*p).is_tag(crate::Tag::Form))
@@ -933,7 +933,7 @@ pub fn supports_disabled(el: Node) -> bool {
 }
 
 pub fn effectively_disabled(el: Node) -> bool {
-    disabled_among(el, ancestors(el))
+    disabled_among(el, crate::ancestors_in_document(el))
 }
 
 pub fn disabled_within<'a>(el: Node<'a>, top: Node<'a>) -> bool {

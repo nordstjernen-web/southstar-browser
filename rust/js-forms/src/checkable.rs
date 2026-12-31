@@ -5,6 +5,7 @@
 
 use std::collections::VecDeque;
 
+use southstar_dom::serialize::is_embedded_doc;
 use southstar_dom::{Kind, ancestors_and_self, children, controls};
 use southstar_js_engine::{Scope, Value};
 
@@ -61,7 +62,7 @@ pub(crate) fn clear_radio_group(page: Option<Page>, radio: Element) -> Option<El
     let group = radio.attr(c"name")?.to_bytes().to_vec();
     let doc = page
         .and_then(Page::current_document)
-        .unwrap_or_else(|| radio.root());
+        .unwrap_or_else(|| radio.document_root());
     let owner = form_owner(radio);
     let mut checked = None;
     let mut queue = VecDeque::from([doc]);
@@ -78,7 +79,7 @@ pub(crate) fn clear_radio_group(page: Option<Page>, radio: Element) -> Option<El
             }
             set_checkedness(page, n, false);
         }
-        queue.extend(children(n));
+        queue.extend(children(n).filter(|child| !is_embedded_doc(*child)));
     }
     checked
 }

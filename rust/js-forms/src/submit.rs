@@ -69,7 +69,7 @@ fn validation_allows_submit(page: Page, form: Element, submitter: Option<Element
     if skips_validation(form, submitter) {
         return true;
     }
-    let Some(bad) = first_invalid(form, form.root(), 0) else {
+    let Some(bad) = first_invalid(form, form.document_root(), 0) else {
         return true;
     };
     page.dispatch_event(bad, c"invalid");
@@ -135,7 +135,7 @@ pub(crate) fn reset_form(scope: &mut Scope<'_>, form: Option<Element>) {
     }
     let doc = page
         .and_then(Page::current_document)
-        .unwrap_or_else(|| form.root());
+        .unwrap_or_else(|| form.document_root());
     controls::reset_owned_controls(form, Some(doc));
     reset_owned_outputs(page, form, doc, 0);
     crate::internals::reset_owned(scope, form, doc);

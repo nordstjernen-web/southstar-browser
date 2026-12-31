@@ -70,7 +70,7 @@ pub(crate) fn build_labels(scope: &mut Scope<'_>, control: Option<Element>) -> J
     }
     let mut found = Vec::new();
     if let Some(node) = control {
-        walk(node.root(), control, &mut found, 0);
+        walk(node.document_root(), control, &mut found, 0);
     }
     crate::wrap_all(scope, found.into_iter())
 }

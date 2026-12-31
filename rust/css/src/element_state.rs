@@ -246,7 +246,7 @@ fn is_default(el: Node<'_>) -> bool {
     let Some(owner) = controls::form_owner(el) else {
         return false;
     };
-    first_submit_button_for(el.root(), owner, 0) == Some(el)
+    first_submit_button_for(el.document_root(), owner, 0) == Some(el)
 }
 
 fn radio_group_has_checked(
@@ -283,7 +283,7 @@ fn is_indeterminate(el: Node<'_>) -> bool {
         return false;
     }
     let name = attr_bytes(el, c"name").unwrap_or(b"");
-    !radio_group_has_checked(el.root(), controls::form_owner(el), name, 0)
+    !radio_group_has_checked(el.document_root(), controls::form_owner(el), name, 0)
 }
 
 fn range_state(el: Node<'_>) -> Option<(bool, bool)> {
@@ -664,7 +664,7 @@ fn control_is_valid(el: Node<'_>) -> bool {
     let ty = if is_input { attr(el, c"type") } else { None };
     let mut valid = !(controls::supports_required(el)
         && has(el, c"required")
-        && controls::value_missing(el, Some(&value), Some(el.root())));
+        && controls::value_missing(el, Some(&value), Some(el.document_root())));
     if valid
         && !bytes.is_empty()
         && let Some(t) = ty.map(CStr::to_bytes)

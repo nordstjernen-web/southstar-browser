@@ -428,7 +428,7 @@ fn build(scope: &mut Scope<'_>, back: &Live) -> (Value, u32) {
         }
         LiveKind::RadioNodeList => {
             if root.is_tag(southstar_dom::Tag::Form) {
-                let doc = root.root();
+                let doc = root.document_root();
                 radio_nodes(root, doc, back.param(), 0, &mut |n| add(scope, n));
             }
         }

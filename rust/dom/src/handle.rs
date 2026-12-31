@@ -236,6 +236,10 @@ impl<'a> Node<'a> {
         Self::link(self.slot.next_sibling.get())
     }
 
+    pub fn document_root(self) -> Self {
+        crate::tree::document_root(self)
+    }
+
     pub fn root(self) -> Self {
         crate::tree::root(self)
     }
