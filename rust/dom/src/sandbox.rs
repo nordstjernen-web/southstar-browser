@@ -102,6 +102,19 @@ fn opaque_requester(node: Node<'_>) -> CString {
     southstar_url::bytes::opaque_document(document)
 }
 
+pub fn download_name<'a>(link: Node<'a>, page: &CStr, url: &[u8]) -> Option<&'a CStr> {
+    let name = link.attr(c"download")?;
+    let local = [&b"data:"[..], b"blob:"].iter().any(|scheme| {
+        url.get(..scheme.len())
+            .is_some_and(|start| start.eq_ignore_ascii_case(scheme))
+    });
+    let own = || match requester(link) {
+        Some(document) => southstar_url::bytes::same_origin(document.to_bytes(), url),
+        None => southstar_url::bytes::same_origin(page.to_bytes(), url),
+    };
+    (local || own()).then_some(name)
+}
+
 pub fn requester(node: Node<'_>) -> Option<Cow<'_, CStr>> {
     if origin_is_opaque(node) {
         return Some(Cow::Owned(opaque_requester(node)));

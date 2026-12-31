@@ -8,6 +8,7 @@ use core::ffi::CStr;
 use core::ops::ControlFlow;
 use std::collections::HashMap;
 use std::ffi::CString;
+use std::io::Write;
 use std::rc::Rc;
 use std::sync::OnceLock;
 
@@ -28,6 +29,12 @@ struct DownloadsWindow {
 struct Fetch {
     url: CString,
     top_url: Option<CString>,
+    name: CString,
+    named_by_page: bool,
+}
+
+struct Saved {
+    size: u64,
     path: CString,
 }
 
@@ -36,6 +43,7 @@ struct Row {
     progress: gtk::ProgressBar,
     status: gtk::Label,
     open: gtk::Button,
+    saved: Rc<RefCell<Option<CString>>>,
     pulse: Cell<Option<SourceId>>,
 }
 
@@ -55,7 +63,7 @@ fn downloads_dir() -> &'static CStr {
     })
 }
 
-fn finish(id: u64, size: Option<u64>) {
+fn finish(id: u64, saved: Option<Saved>) {
     let Some(row) = RUNNING.with_borrow_mut(|running| running.remove(&id)) else {
         return;
     };
@@ -63,19 +71,53 @@ fn finish(id: u64, size: Option<u64>) {
         pulse.remove();
     }
     row.progress
-        .set_fraction(if size.is_some() { 1.0 } else { 0.0 });
-    let detail = match size {
-        Some(size) => glib::format_size(size),
+        .set_fraction(if saved.is_some() { 1.0 } else { 0.0 });
+    let detail = match &saved {
+        Some(saved) => glib::format_size(saved.size),
         None => tr(c"Failed").to_bytes().to_vec(),
     };
-    let text = cstring(downloads::finished_label(row.name.to_bytes(), &detail));
+    let name = saved
+        .as_ref()
+        .map_or_else(|| row.name.clone(), |saved| basename(&saved.path));
+    let text = cstring(downloads::finished_label(name.to_bytes(), &detail));
     row.status.set_text(&text);
-    if size.is_some() {
+    if let Some(saved) = saved {
+        *row.saved.borrow_mut() = Some(saved.path);
         row.open.set_sensitive(true);
     }
 }
 
-fn fetch(fetch: &Fetch) -> Option<u64> {
+fn final_name(fetch: &Fetch, final_url: &CStr) -> Option<CString> {
+    if !fetch.named_by_page || !downloads::left_origin(fetch.url.to_bytes(), final_url.to_bytes()) {
+        return Some(fetch.name.clone());
+    }
+    let name = url_name(final_url);
+    let asked = downloads::needs_consent(fetch.name.to_bytes());
+    (asked || !downloads::needs_consent(name.to_bytes())).then_some(name)
+}
+
+fn create(name: &CStr) -> Option<(std::fs::File, CString)> {
+    let dir = downloads_dir();
+    for n in 0..=downloads::MAX_ALTERNATIVES {
+        let path = if n == 0 {
+            build_filename(&[dir, name])
+        } else {
+            build_filename(&[dir, &cstring(downloads::numbered(name.to_bytes(), n))])
+        };
+        let opened = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(glib::path_from_bytes(path.to_bytes())?);
+        match opened {
+            Ok(file) => return Some((file, path)),
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(_) => return None,
+        }
+    }
+    None
+}
+
+fn fetch(fetch: &Fetch) -> Option<Saved> {
     let resp = southstar_net::download_blocking(
         &fetch.url,
         fetch.top_url.as_deref(),
@@ -85,11 +127,21 @@ fn fetch(fetch: &Fetch) -> Option<u64> {
         return None;
     }
     let body = resp.body()?;
-    let path = glib::path_from_bytes(fetch.path.to_bytes())?;
-    std::fs::write(path, body).ok()?;
     let origin = resp.final_url().unwrap_or(&fetch.url);
-    southstar_sandbox::mark_download_origin(&fetch.path, Some(origin.to_bytes()));
-    Some(body.len() as u64)
+    let (mut file, path) = create(&final_name(fetch, origin)?)?;
+    if file.write_all(body).is_err() {
+        drop(file);
+        if let Some(path) = glib::path_from_bytes(path.to_bytes()) {
+            let _ = std::fs::remove_file(path);
+        }
+        return None;
+    }
+    drop(file);
+    southstar_sandbox::mark_download_origin(&path, Some(origin.to_bytes()));
+    Some(Saved {
+        size: body.len() as u64,
+        path,
+    })
 }
 
 const MAX_RUNNING: usize = 4;
@@ -114,19 +166,24 @@ fn begin(row: Rc<Row>, job: Fetch) {
     let started = std::thread::Builder::new()
         .name("ns-download".into())
         .spawn(move || {
-            let size = fetch(&job);
-            glib::idle_add_once(move || finish(id, size));
+            let saved = fetch(&job);
+            glib::idle_add_once(move || finish(id, saved));
         });
     if started.is_err() {
         finish(id, None);
     }
 }
 
-fn open_button(path: &CStr, done: bool) -> gtk::Button {
+fn open_button(saved: &Rc<RefCell<Option<CString>>>) -> gtk::Button {
     let open = gtk::Button::with_label(tr(c"Open"));
-    open.set_sensitive(done);
-    let path = path.to_owned();
-    open.connect_clicked(move || open_path(&path));
+    open.set_sensitive(saved.borrow().is_some());
+    let saved = Rc::clone(saved);
+    open.connect_clicked(move || {
+        let path = saved.borrow().clone();
+        if let Some(path) = path {
+            open_path(&path);
+        }
+    });
     open
 }
 
@@ -151,11 +208,12 @@ fn recent_row(path: &CStr) -> gtk::Box {
     let spacer = gtk::Label::new(c"");
     spacer.set_hexpand(true);
     controls.append(&spacer);
-    controls.append(&open_button(path, true));
+    controls.append(&open_button(&Rc::new(RefCell::new(Some(path.to_owned())))));
     row_box(&status, &controls)
 }
 
-fn download_row(job: Fetch, name: CString) -> gtk::Box {
+fn download_row(job: Fetch) -> gtk::Box {
+    let name = job.name.clone();
     let consent = downloads::needs_consent(name.to_bytes());
     let heading = if consent {
         let host = southstar_url::bytes::host_from(job.url.to_bytes()).unwrap_or_default();
@@ -169,12 +227,14 @@ fn download_row(job: Fetch, name: CString) -> gtk::Box {
     progress.set_hexpand(true);
     progress.set_valign(gtk::sys::ALIGN_CENTER);
     controls.append(&progress);
-    let open = open_button(&job.path, false);
+    let saved = Rc::new(RefCell::new(None));
+    let open = open_button(&saved);
     let row = Rc::new(Row {
         name,
         progress,
         status: status.clone(),
         open: open.clone(),
+        saved,
         pulse: Cell::new(None),
     });
     if consent {
@@ -284,41 +344,33 @@ pub fn show(parent: &Widget) {
     window_for(parent);
 }
 
-fn target_path(url: &CStr, suggested: Option<&CStr>) -> (CString, CString) {
-    let from_page = suggested
-        .filter(|s| !s.is_empty())
+fn page_name(suggested: Option<&CStr>) -> Option<CString> {
+    suggested
+        .filter(|name| !name.is_empty())
         .map(basename)
-        .and_then(|s| downloads::safe_name(s.to_bytes()));
-    let from_url = || {
-        let base = basename(url);
+        .and_then(|name| downloads::safe_name(name.to_bytes()))
+        .map(cstring)
+}
+
+fn url_name(url: &CStr) -> CString {
+    let base = basename(url);
+    cstring(
         downloads::safe_name(downloads::strip_query(base.to_bytes()))
-    };
-    let name = cstring(
-        from_page
-            .or_else(from_url)
             .unwrap_or_else(|| downloads::FALLBACK_NAME.to_vec()),
-    );
-    let dir = downloads_dir();
-    let mut path = build_filename(&[dir, &name]);
-    let mut n = 1;
-    while file_test(&path, gtk::sys::FILE_TEST_EXISTS) && n < downloads::MAX_ALTERNATIVES {
-        let alt = cstring(downloads::numbered(name.to_bytes(), n));
-        path = build_filename(&[dir, &alt]);
-        n += 1;
-    }
-    (name, path)
+    )
 }
 
 pub fn start(parent: &Widget, url: &CStr, suggested: Option<&CStr>, top_url: Option<&CStr>) {
     if url.is_empty() {
         return;
     }
-    let (name, path) = target_path(url, suggested);
+    let named = page_name(suggested);
     let w = window_for(parent);
     let job = Fetch {
         url: url.to_owned(),
         top_url: top_url.map(CStr::to_owned),
-        path,
+        named_by_page: named.is_some(),
+        name: named.unwrap_or_else(|| url_name(url)),
     };
-    w.list.prepend(&download_row(job, name));
+    w.list.prepend(&download_row(job));
 }

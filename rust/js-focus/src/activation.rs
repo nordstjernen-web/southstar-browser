@@ -4,7 +4,6 @@
 //! SPDX-License-Identifier: LicenseRef-NSL-1.0 OR GPL-3.0-or-later
 
 use std::cell::Cell;
-use std::ffi::CString;
 use std::time::{Duration, Instant};
 
 use southstar_dom::ancestors;
@@ -177,11 +176,12 @@ fn activate_link(scope: &mut Scope<'_>, js: Js, act: Element) {
         return;
     }
     let resolved = ffi::anchor_resolved_href(js, act);
-    if let Some(filename) = act.attr(c"download").map(CString::from) {
+    if act.attr(c"download").is_some() {
         if ffi::frame_sandbox_blocks_downloads(act) || !download_permitted(js) {
             return;
         }
         let url = resolved.as_deref().unwrap_or(&href);
+        let filename = js.download_name(act, url);
         if js.request_download(url, &filename) {
             return;
         }

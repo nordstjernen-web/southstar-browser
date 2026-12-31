@@ -6,6 +6,7 @@
 use core::ffi::{CStr, c_int};
 pub(crate) use southstar_js_runtime::api::unwrap_element as unwrap;
 use southstar_unicode::c_string_until_nul;
+use std::ffi::CString;
 
 use southstar_dom::Node;
 use southstar_js_engine::{Scope, ScriptOptions, Value};
@@ -180,6 +181,12 @@ impl Js {
         });
         api::drain_microtasks(self.ptr());
         api::budget_leave(self.ptr(), budget);
+    }
+
+    pub fn download_name(self, link: Element, url: &[u8]) -> CString {
+        southstar_dom::sandbox::download_name(link, &api::top_url(self.ptr()), url)
+            .map(CStr::to_owned)
+            .unwrap_or_default()
     }
 
     pub fn request_download(self, url: &[u8], filename: &CStr) -> bool {

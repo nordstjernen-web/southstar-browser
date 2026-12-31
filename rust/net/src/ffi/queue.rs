@@ -674,10 +674,18 @@ pub fn fetch_blocking(url: &CStr, top_url: Option<&CStr>) -> Option<Response> {
 }
 
 pub fn download_blocking(url: &CStr, top_url: Option<&CStr>, max_bytes: u64) -> Option<Response> {
+    if url::is_http_or_https(url.to_bytes()) && crate::safety::blocks_navigation(url.to_bytes()) {
+        return Some(Response::with_error(
+            url.to_bytes(),
+            0,
+            b"download from a blocked site stopped",
+        ));
+    }
     request_blocking(&FetchRequest {
         url: url.to_bytes(),
         top_url: top_url.map(CStr::to_bytes),
         method: Some(b"GET"),
+        headers: &[crate::request::DOWNLOAD_LINE.to_vec()],
         max_bytes: Some(max_bytes),
         ..FetchRequest::default()
     })

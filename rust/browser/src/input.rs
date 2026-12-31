@@ -699,7 +699,18 @@ fn follow_link(b: &NsBrowser, node: Option<Node<'_>>, x: c_int, y: c_int) {
         return;
     }
     match download {
-        Some(filename) => callbacks::js_download(b, href, Some(filename)),
+        Some(_) => {
+            let url = ffi::url_resolve(b.base_url.get().as_deref(), href);
+            let filename = link.zip(b.base_url.get()).and_then(|(link, page)| {
+                southstar_dom::sandbox::download_name(
+                    link,
+                    &page,
+                    url.as_deref().unwrap_or(href).to_bytes(),
+                )
+                .map(CStr::to_owned)
+            });
+            callbacks::js_download(b, href, filename.as_deref());
+        }
         None => b.pending_nav.adopt(callbacks::resolve_navigation(b, href)),
     }
 }

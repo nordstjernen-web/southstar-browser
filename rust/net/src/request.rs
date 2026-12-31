@@ -96,6 +96,12 @@ pub fn navigation_initiator(headers: &[Vec<u8>]) -> Option<&[u8]> {
         .filter(|initiator| !initiator.is_empty())
 }
 
+pub const DOWNLOAD_LINE: &[u8] = b"X-ND-Download: 1";
+
+pub fn is_download(headers: &[Vec<u8>]) -> bool {
+    find_header(headers, b"X-ND-Download:").is_some()
+}
+
 pub fn document_line(document: &[u8]) -> Vec<u8> {
     [b"X-ND-Document: ", document].concat()
 }

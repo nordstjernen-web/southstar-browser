@@ -101,6 +101,11 @@ const CONSENT_EXTENSIONS: [&[u8]; 82] = [
 
 const MAX_EXTENSION_LEN: usize = 16;
 
+pub fn left_origin(url: &[u8], final_url: &[u8]) -> bool {
+    southstar_url::bytes::is_http_or_https(url)
+        && !southstar_url::bytes::same_origin(url, final_url)
+}
+
 pub fn safe_name(name: &[u8]) -> Option<Vec<u8>> {
     let mut out: Vec<u8> = name
         .iter()
