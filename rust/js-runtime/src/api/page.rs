@@ -17,7 +17,7 @@ use southstar_layout::BoxRef;
 
 use crate::budget;
 use crate::ffi::state::PageState;
-use crate::ffi::{self, Js, NavigationTiming, NsJs, glue, record, scopes, wrapper};
+use crate::ffi::{self, Js, NavigationTiming, NsJs, glue, record, scopes};
 use crate::{scheduling, worker};
 
 const TRANSIENT_ACTIVATION_US: i64 = 5_000_000;
@@ -118,15 +118,6 @@ pub fn swap_current_script(js: Option<Page>, script: Option<Node<'_>>) -> Option
 
 pub fn ce_main_doc(js: Option<Page>) -> Option<Node<'static>> {
     record::ce_main_doc(js)
-}
-
-pub fn iframe_document_node(js: Option<Page>) -> Option<Node<'static>> {
-    Js::of(js)?
-        .st()
-        .iframe_doc
-        .borrow()
-        .as_ref()
-        .and_then(wrapper::unwrap)
 }
 
 pub fn current_url(js: Option<Page>) -> CString {

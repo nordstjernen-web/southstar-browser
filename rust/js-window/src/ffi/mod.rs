@@ -51,6 +51,12 @@ pub(crate) fn current_realm(js: Js) -> Option<Realm> {
     Realm::from_handle(api::main_context(js.ptr()))
 }
 
+impl Frame {
+    pub fn node(self) -> Node<'static> {
+        self.0
+    }
+}
+
 pub(crate) fn frame_node(js: Js, window: &Value) -> Option<Frame> {
     southstar_js_frames::frame_of_window(js.ptr(), window).map(Frame)
 }
@@ -351,10 +357,6 @@ pub(crate) fn events_suspended(js: Js) -> bool {
 
 pub(crate) fn in_main_realm_scope(js: Js, f: impl FnOnce()) {
     api::in_realm(js.ptr(), api::main_realm(js.ptr()), f);
-}
-
-pub(crate) fn iframe_document(js: Js) -> Option<Node<'static>> {
-    api::iframe_document_node(js.ptr())
 }
 
 pub(crate) fn frame_document(frame: Option<Node<'static>>) -> Option<Node<'static>> {
