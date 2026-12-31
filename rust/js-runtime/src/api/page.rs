@@ -6,6 +6,7 @@
 use core::cell::Cell;
 use core::ffi::{CStr, c_int, c_void};
 use core::ptr::{self, NonNull};
+use std::borrow::Cow;
 use std::ffi::CString;
 use std::rc::Rc;
 
@@ -165,24 +166,29 @@ pub fn realm_url(js: Option<Page>, realm: ContextHandle) -> Option<CString> {
 }
 
 pub fn realm_is_opaque(js: Option<Page>, realm: ContextHandle) -> bool {
-    let Some(js) = Js::of(js) else {
-        return false;
-    };
-    let frame = (!realm.is_null()).then(|| scopes::frame_of_realm(js, realm));
-    match frame.flatten() {
-        Some(frame) => southstar_dom::sandbox::origin_is_opaque(frame),
-        None => {
-            js.st().worker_host.borrow().is_some()
-                && js.st().document_origin.borrow().as_deref() == Some(c"null")
-        }
-    }
+    realm_requester(js, realm)
+        .is_some_and(|document| southstar_url::bytes::is_opaque_document(document.to_bytes()))
 }
 
 pub fn realm_requester(js: Option<Page>, realm: ContextHandle) -> Option<CString> {
-    if realm_is_opaque(js, realm) {
-        return Some(c"about:blank".to_owned());
+    let page = Js::of(js)?;
+    let frame = (!realm.is_null())
+        .then(|| scopes::frame_of_realm(page, realm))
+        .flatten();
+    let state = page.st();
+    let opaque_worker = state.worker_host.borrow().is_some()
+        && state.document_origin.borrow().as_deref() == Some(c"null");
+    if opaque_worker {
+        return Some(southstar_url::bytes::opaque_document(
+            core::ptr::from_ref(&*state).addr(),
+        ));
     }
-    realm_url(js, realm).or_else(|| page_url(js))
+    frame
+        .and_then(|frame| scopes::iframe_document_node(Some(frame)))
+        .and_then(southstar_dom::sandbox::requester)
+        .map(Cow::into_owned)
+        .or_else(|| realm_url(js, realm))
+        .or_else(|| page_url(js))
 }
 
 pub fn realm_document_url(js: Option<Page>, realm: ContextHandle) -> Option<CString> {

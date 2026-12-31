@@ -201,7 +201,7 @@ pub(crate) fn node_realm_context(js: Js, node: Option<Node<'_>>) -> ContextHandl
     })
 }
 
-fn iframe_document_node(frame: Option<Node<'_>>) -> Option<Node<'_>> {
+pub(crate) fn iframe_document_node(frame: Option<Node<'_>>) -> Option<Node<'_>> {
     frame.and_then(crate::api::frames_hooks().document_node)
 }
 

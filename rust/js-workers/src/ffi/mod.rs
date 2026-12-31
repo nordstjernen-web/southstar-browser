@@ -476,9 +476,9 @@ pub(crate) fn queue_fail_job(scope: &mut Scope<'_>, object: &Value) {
     let _ = api::queue_message_task(scope, worker_fail_job, core::slice::from_ref(object));
 }
 
-pub(crate) fn blob_url_lookup(js: Js, url: &str, requester: Option<&str>) -> Option<Vec<u8>> {
+pub(crate) fn blob_url_lookup(js: Js, url: &str, requester: Option<&CStr>) -> Option<Vec<u8>> {
     let url = c_string(url);
-    let requester = requester.map(str::as_bytes);
+    let requester = requester.map(CStr::to_bytes);
     southstar_js_url::blob_url_lookup(js.page(), url.to_bytes(), requester)
         .map(|(bytes, _)| bytes.to_vec())
 }
@@ -526,6 +526,10 @@ pub(crate) fn url_resolve(base: Option<&str>, href: &str) -> Option<String> {
 
 pub(crate) fn url_origin_from(url: &str) -> Option<String> {
     southstar_url::bytes::origin_from(without_nul(url).as_bytes()).map(lossy)
+}
+
+pub(crate) fn requester(js: Js, scope: &mut Scope<'_>) -> Option<CString> {
+    api::realm_requester(js.page(), scope.calling_frame_handle())
 }
 
 pub(crate) fn caller_is_opaque(js: Js, scope: &mut Scope<'_>) -> bool {

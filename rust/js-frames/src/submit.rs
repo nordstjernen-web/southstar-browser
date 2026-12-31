@@ -3,6 +3,7 @@
 //! Copyright 2026 Andreas Røsdal
 //! SPDX-License-Identifier: LicenseRef-NSL-1.0 OR GPL-3.0-or-later
 
+use std::borrow::Cow;
 use std::ffi::{CStr, CString};
 
 use southstar_dom::{Kind, Node, ancestors, ancestors_and_self, children, sandbox};
@@ -234,7 +235,7 @@ pub(crate) fn may_open_popup(js: Js, realm: Option<Ctx>) -> bool {
 
 fn requesting_document(js: Js, node: Node<'_>) -> Option<CString> {
     sandbox::requester(node)
-        .map(CStr::to_owned)
+        .map(Cow::into_owned)
         .or_else(|| Some(load::top_url(js)))
 }
 

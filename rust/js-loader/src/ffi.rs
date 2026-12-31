@@ -430,6 +430,14 @@ impl Js {
         (api::workers_hooks().host_base_url)(self.0)
     }
 
+    pub(crate) fn requester(self, scope: &Scope<'_>) -> Option<CString> {
+        api::realm_requester(self.0, scope.handle())
+    }
+
+    pub(crate) fn page_document(self) -> Option<CString> {
+        Some(api::top_url(self.0)).filter(|url| !url.is_empty())
+    }
+
     pub(crate) fn module_document(self, scope: &Scope<'_>) -> Option<CString> {
         api::realm_requester(self.0, scope.handle()).filter(|document| {
             *document != api::top_url(self.0) && Some(document) != self.module_top_url().as_ref()

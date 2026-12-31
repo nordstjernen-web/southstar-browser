@@ -9,6 +9,7 @@ mod ffi;
 
 use core::cell::Cell;
 use core::ffi::CStr;
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::ffi::CString;
 use std::rc::Rc;
@@ -149,7 +150,7 @@ pub(crate) fn start_load(js: Js, el: Element, src: Option<&CStr>) {
     drop(old);
     let doc_base = ffi::doc_base(js, el);
     let document = southstar_dom::sandbox::requester(el)
-        .map(CStr::to_owned)
+        .map(Cow::into_owned)
         .or_else(|| ffi::realm_requester(js, realm))
         .or(doc_base);
     let img = ffi::cache_get(js, &load.requested_url, document.as_deref(), &load);

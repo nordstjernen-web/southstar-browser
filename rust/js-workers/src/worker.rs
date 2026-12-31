@@ -1328,7 +1328,8 @@ pub(crate) fn resolve_script(
     let mut opaque = owner_opaque;
     let base = ffi::doc_base_url(js).filter(|b| !b.is_empty());
     let url = if raw.starts_with("blob:") {
-        match ffi::blob_url_lookup(js, &raw, base.as_deref()) {
+        let requester = ffi::requester(js, scope);
+        match ffi::blob_url_lookup(js, &raw, requester.as_deref()) {
             Some(bytes) => inline_script = Some(script_text(&bytes)),
             None => fails = true,
         }

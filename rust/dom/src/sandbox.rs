@@ -4,6 +4,8 @@
 //! SPDX-License-Identifier: LicenseRef-NSL-1.0 OR GPL-3.0-or-later
 
 use core::ffi::CStr;
+use std::borrow::Cow;
+use std::ffi::CString;
 
 use crate::{Node, ancestors, ancestors_and_self};
 
@@ -95,11 +97,16 @@ pub fn blocks_page_navigation(node: Node<'_>, activated: bool) -> bool {
         && !(activated && flags & ALLOW_TOP_NAVIGATION_BY_USER != 0)
 }
 
-pub fn requester(node: Node<'_>) -> Option<&CStr> {
+fn opaque_requester(node: Node<'_>) -> CString {
+    let document = crate::tree::document_root(node).as_ptr().addr();
+    southstar_url::bytes::opaque_document(document)
+}
+
+pub fn requester(node: Node<'_>) -> Option<Cow<'_, CStr>> {
     if origin_is_opaque(node) {
-        return Some(c"about:blank");
+        return Some(Cow::Owned(opaque_requester(node)));
     }
-    ancestors(node)
+    let url = ancestors(node)
         .filter(|frame| {
             matches!(
                 frame.element_name(),
@@ -110,5 +117,10 @@ pub fn requester(node: Node<'_>) -> Option<&CStr> {
             frame
                 .attr(c"data-nd-frame-url")
                 .filter(|url| !url.is_empty() && !url.to_bytes().starts_with(b"about:"))
-        })
+        })?;
+    Some(if url.to_bytes().starts_with(b"data:") {
+        Cow::Owned(opaque_requester(node))
+    } else {
+        Cow::Borrowed(url)
+    })
 }

@@ -361,7 +361,8 @@ pub fn collect_wanted_images(
             if cache.peek(&abs) || wanted.contains(&abs) {
                 continue;
             }
-            wanted.add(&abs, dom.and_then(southstar_dom::sandbox::requester));
+            let document = dom.and_then(southstar_dom::sandbox::requester);
+            wanted.add(&abs, document.as_deref());
         }
     }
     WantedImages {

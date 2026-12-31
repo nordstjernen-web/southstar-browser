@@ -280,7 +280,7 @@ fn fetch_source(
     let embedder = iframe.parent().and_then(sandbox::requester);
     let document = navigation
         .and_then(|navigation| navigation.initiator.as_deref())
-        .or(embedder);
+        .or(embedder.as_deref());
     let (mut resp, error) = load::fetch_resource(
         js,
         &abs_url,

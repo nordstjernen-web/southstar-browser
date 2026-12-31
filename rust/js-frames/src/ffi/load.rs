@@ -162,7 +162,9 @@ pub(crate) fn fetch_script(
     top_url: &CStr,
 ) -> Option<Response> {
     let info = element_perf_info(js, script);
-    let document = southstar_dom::sandbox::requester(script).and_then(document_header);
+    let document = southstar_dom::sandbox::requester(script)
+        .as_deref()
+        .and_then(document_header);
     let headers: Vec<&CStr> = document.as_deref().into_iter().collect();
     let fetched = api::fetch_subresource(
         js.ptr(),

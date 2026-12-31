@@ -4,6 +4,7 @@
 //! SPDX-License-Identifier: LicenseRef-NSL-1.0 OR GPL-3.0-or-later
 
 use core::ffi::CStr;
+use std::borrow::Cow;
 
 use southstar_dom::Node;
 use southstar_dom::sandbox::requester;
@@ -68,8 +69,10 @@ fn run_external(
         return;
     }
     if starts_with(src, b"blob:") {
-        let base = js.base_url(n);
-        match js.with_blob(src, base.as_deref(), <[u8]>::to_vec) {
+        let document = requester(n)
+            .map(Cow::into_owned)
+            .or_else(|| js.page_document());
+        match js.with_blob(src, document.as_deref(), <[u8]>::to_vec) {
             Some(body) => {
                 js.eval_script_source(n, &body, Some(src), ScriptKind::of(is_module, true));
                 js.dispatch_resource_event(n, c"load");
@@ -107,7 +110,13 @@ fn run_external(
         return;
     }
     let info = js.element_perf_info(n);
-    let fetched = js.fetch(&abs_url, (origin, requester(n)), true, c"script", &info);
+    let fetched = js.fetch(
+        &abs_url,
+        (origin, requester(n).as_deref()),
+        true,
+        c"script",
+        &info,
+    );
     let redirected = fetched
         .response
         .as_ref()
@@ -287,7 +296,13 @@ pub(crate) fn load_stylesheet_element(js: Js, n: Node, origin: Option<&CStr>) {
         js.log(&line(&[b"CSP blocked: stylesheet ", abs_url.to_bytes()]));
     } else {
         let info = js.element_perf_info(n);
-        let fetched = js.fetch(&abs_url, (origin, requester(n)), false, c"link", &info);
+        let fetched = js.fetch(
+            &abs_url,
+            (origin, requester(n).as_deref()),
+            false,
+            c"link",
+            &info,
+        );
         if fetched
             .response
             .as_ref()
@@ -443,7 +458,7 @@ pub(crate) fn module_source(
         return Ok(body);
     }
     if starts_with(name, b"blob:") {
-        let requester = js.document_url(scope);
+        let requester = js.requester(scope);
         let Some(body) = js.with_blob(name, requester.as_deref(), <[u8]>::to_vec) else {
             let message = line(&[b"blob module URL not found: ", name.to_bytes()]);
             return Err(reference_error(scope, &message));

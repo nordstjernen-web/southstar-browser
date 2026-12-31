@@ -3,7 +3,8 @@
 //! Copyright 2026 Andreas Røsdal
 //! SPDX-License-Identifier: LicenseRef-NSL-1.0 OR GPL-3.0-or-later
 
-use std::ffi::{CStr, CString};
+use std::borrow::Cow;
+use std::ffi::CString;
 
 use southstar_js_engine::{Scope, Value};
 
@@ -90,7 +91,7 @@ fn accessor_document(js: Js, accessor: &Value) -> Option<CString> {
         .find(|(_, held)| held.same_object(accessor))
         .and_then(|(frame, _)| ffi::frame_node(*frame))
         .and_then(owner::document_node)
-        .and_then(|doc| southstar_dom::sandbox::requester(doc).map(CStr::to_owned))
+        .and_then(|doc| southstar_dom::sandbox::requester(doc).map(Cow::into_owned))
         .or_else(|| Some(crate::ffi::load::top_url(js)))
 }
 
