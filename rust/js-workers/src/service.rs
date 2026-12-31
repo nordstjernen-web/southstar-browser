@@ -208,7 +208,14 @@ pub(crate) fn register(scope: &mut Scope<'_>, this: &Value, args: &[Value]) -> J
         return rejected(scope, "TypeError", "register requires a script URL");
     };
     let raw = scope.to_string(raw)?;
-    let current = ffi::current_url(js);
+    if ffi::caller_is_foreign(js, scope) {
+        return rejected(
+            scope,
+            "SecurityError",
+            "service workers are not available to this document",
+        );
+    }
+    let current = ffi::caller_url(js, scope);
     let Some(url) = ffi::url_resolve(current.as_deref(), &raw) else {
         return rejected(scope, "TypeError", "invalid script URL");
     };
@@ -297,9 +304,10 @@ pub(crate) fn register(scope: &mut Scope<'_>, this: &Value, args: &[Value]) -> J
 }
 
 fn get_registrations(scope: &mut Scope<'_>, this: &Value, _args: &[Value]) -> JsResult {
+    let foreign = ffi::caller_is_foreign(ffi::js_of(scope), scope);
     let registrations = get(scope, this, "_registrations");
     let out = scope.new_array();
-    if registrations.is_array() {
+    if registrations.is_array() && !foreign {
         for i in 0..length(scope, &registrations) {
             let item = get_index(scope, &registrations, i);
             crate::set_index(scope, &out, i, item);
@@ -309,9 +317,10 @@ fn get_registrations(scope: &mut Scope<'_>, this: &Value, _args: &[Value]) -> Js
 }
 
 fn get_registration(scope: &mut Scope<'_>, this: &Value, _args: &[Value]) -> JsResult {
+    let foreign = ffi::caller_is_foreign(ffi::js_of(scope), scope);
     let registrations = get(scope, this, "_registrations");
     let mut found = Value::undefined();
-    if registrations.is_array() {
+    if registrations.is_array() && !foreign {
         let n = length(scope, &registrations);
         if n > 0 {
             found = get_index(scope, &registrations, n - 1);

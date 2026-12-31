@@ -532,6 +532,16 @@ pub(crate) fn requester(js: Js, scope: &mut Scope<'_>) -> Option<CString> {
     api::realm_requester(js.page(), scope.calling_frame_handle())
 }
 
+pub(crate) fn caller_url(js: Js, scope: &mut Scope<'_>) -> Option<String> {
+    requester(js, scope).map(|url| url.to_string_lossy().into_owned())
+}
+
+pub(crate) fn caller_is_foreign(js: Js, scope: &mut Scope<'_>) -> bool {
+    let page = api::top_url(js.page());
+    requester(js, scope)
+        .is_none_or(|url| !southstar_url::bytes::same_origin(url.to_bytes(), page.to_bytes()))
+}
+
 pub(crate) fn caller_is_opaque(js: Js, scope: &mut Scope<'_>) -> bool {
     api::realm_is_opaque(js.page(), scope.calling_frame_handle())
 }
@@ -576,6 +586,9 @@ pub(crate) struct NetResponse {
     pub received: bool,
     pub status: core::ffi::c_long,
     pub final_url: Option<String>,
+    pub redirected: bool,
+    pub is_javascript: bool,
+    pub nosniff: bool,
     pub body: Option<Vec<u8>>,
     pub error: Option<String>,
 }
@@ -597,6 +610,13 @@ pub(crate) fn net_get(url: &str, top_url: &str, header: &str) -> NetResponse {
             received: true,
             status: response.status(),
             final_url: response.final_url().map(lossy),
+            redirected: response.redirect_count() > 0,
+            is_javascript: response.content_type().is_some_and(|kind| {
+                southstar_js_loader::content_type_is_javascript(kind.to_bytes())
+            }),
+            nosniff: response
+                .x_content_type_options()
+                .is_some_and(|value| southstar_net::header_is_nosniff(value.to_bytes())),
             body: response.body().map(<[u8]>::to_vec),
             error: response.error().map(lossy),
         },
@@ -604,6 +624,9 @@ pub(crate) fn net_get(url: &str, top_url: &str, header: &str) -> NetResponse {
             received: false,
             status: 0,
             final_url: None,
+            redirected: false,
+            is_javascript: false,
+            nosniff: false,
             body: None,
             error: Some(String::from_utf8_lossy(failure.message()).into_owned()),
         },

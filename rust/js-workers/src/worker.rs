@@ -975,6 +975,20 @@ fn fetch_script(
         Some(body) if response.status == 200 && body.len() <= SCRIPT_BYTES_MAX => {
             let final_url = response.final_url.unwrap_or_else(|| url.to_owned());
             script_url_allowed(base, &final_url, allow_cross_origin).map_err(Some)?;
+            let service_worker = host.is_service_worker && !allow_cross_origin;
+            if service_worker && response.redirected {
+                return Err(Some(
+                    "the service worker script is behind a redirect".into(),
+                ));
+            }
+            if ffi::url_is_http_or_https(&final_url)
+                && !response.is_javascript
+                && (service_worker || response.nosniff)
+            {
+                return Err(Some(
+                    "the script does not have a JavaScript MIME type".into(),
+                ));
+            }
             Ok((script_text(&body), final_url))
         }
         _ => Err(Some(response.error.unwrap_or_else(|| {
