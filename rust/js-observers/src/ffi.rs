@@ -45,6 +45,14 @@ pub(crate) fn with_main_context<R>(js: Js, f: impl FnOnce(&mut Scope<'_>) -> R) 
     api::main_context(js.ptr()).with(f)
 }
 
+pub(crate) fn with_callback_realm<R>(
+    scope: &mut Scope<'_>,
+    callback: &Value,
+    f: impl FnOnce(&mut Scope<'_>) -> R,
+) -> Option<R> {
+    scope.function_handle(callback).ok()?.with(f)
+}
+
 pub(crate) fn has_main_context(js: Js) -> bool {
     !api::main_context(js.ptr()).is_null()
 }

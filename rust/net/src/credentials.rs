@@ -12,12 +12,20 @@ use crate::{cookies, request, storage, url};
 const COOKIE_FIRST_PARTY: c_int = 1;
 const COOKIE_NEVER: c_int = 2;
 
-pub(crate) fn cookies_allowed(target: &[u8], top_url: Option<&[u8]>, partition: &[u8]) -> bool {
+pub(crate) fn cookies_allowed(
+    target: &[u8],
+    top_url: Option<&[u8]>,
+    document: Option<&[u8]>,
+    partition: &[u8],
+) -> bool {
     let policy = southstar_config::get().map_or(COOKIE_FIRST_PARTY, |c| c.cookie_policy);
     if policy == COOKIE_NEVER || partition.is_empty() {
         return false;
     }
-    let third_party = top_url.is_some_and(|top| !url::is_same_site(target, top));
+    let third_party = [top_url, document]
+        .into_iter()
+        .flatten()
+        .any(|from| !url::is_same_site(target, from));
     !(policy == COOKIE_FIRST_PARTY && third_party)
 }
 
@@ -38,7 +46,7 @@ pub fn for_subresource(
         url::site_from(effective_top).as_deref(),
         url::origin_from(effective_top).as_deref(),
     );
-    if !cookies_allowed(target, top_url, &partition) {
+    if !cookies_allowed(target, top_url, initiator, &partition) {
         return None;
     }
     Some(Credentials {

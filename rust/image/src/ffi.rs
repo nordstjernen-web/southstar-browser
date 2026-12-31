@@ -563,13 +563,14 @@ impl ImageCache {
         self,
         url: &CStr,
         top_url: Option<&CStr>,
+        document: Option<&CStr>,
         ready: Option<ImageReady>,
         data: usize,
     ) -> Option<ImageRef<'static>> {
         if !self.alive() {
             return None;
         }
-        Some(cache_get(self, url, top_url, ready, data))
+        Some(cache_get(self, url, (top_url, document), ready, data))
     }
 
     pub fn cancel_ready(self, data: usize) {
@@ -1058,7 +1059,7 @@ fn start_request(
     cache: ImageCache,
     img: ImageRef<'static>,
     url: &CStr,
-    top_url: Option<&CStr>,
+    from: Requested<'_>,
     cb: Option<ImageReady>,
     data: usize,
 ) {
@@ -1077,7 +1078,9 @@ fn start_request(
         img.request_us = southstar_glib::monotonic_us();
         img.response_us = 0;
     });
-    let headers = southstar_net::FetchDest::Image.header_lines();
+    let (top_url, document) = from;
+    let mut headers = southstar_net::FetchDest::Image.header_lines();
+    headers.extend(document.map(|document| southstar_net::document_line(document.to_bytes())));
     let request = southstar_net::FetchRequest {
         url: url.to_bytes(),
         top_url: top_url.map(CStr::to_bytes),
@@ -1098,10 +1101,12 @@ fn settled(img: ImageRef<'_>) -> bool {
     img.read(|s| s.loaded || s.failed)
 }
 
+type Requested<'a> = (Option<&'a CStr>, Option<&'a CStr>);
+
 fn cache_get(
     cache: ImageCache,
     url: &CStr,
-    top_url: Option<&CStr>,
+    from: Requested<'_>,
     cb: Option<ImageReady>,
     data: usize,
 ) -> ImageRef<'static> {
@@ -1114,7 +1119,7 @@ fn cache_get(
                 cb(img, data);
             }
         } else {
-            start_request(cache, img, url, top_url, cb, data);
+            start_request(cache, img, url, from, cb, data);
         }
         return img;
     };
@@ -1130,7 +1135,7 @@ fn cache_get(
     }
     if cached.read(|s| s.purged) && !cache.has_pending_for(cached) {
         cached.write(|s| s.purged = false);
-        start_request(cache, cached, url, top_url, cb, data);
+        start_request(cache, cached, url, from, cb, data);
         return cached;
     }
     if cached.read(|s| crate::should_retry(&retry_state(s), southstar_glib::monotonic_us())) {
@@ -1140,7 +1145,7 @@ fn cache_get(
             s.failed_at_us = 0;
             s.error = None;
         });
-        start_request(cache, cached, url, top_url, cb, data);
+        start_request(cache, cached, url, from, cb, data);
         return cached;
     }
     if settled(cached) {

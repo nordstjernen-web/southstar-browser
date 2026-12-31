@@ -26,6 +26,12 @@ pub fn root(node: Node<'_>) -> Node<'_> {
     root
 }
 
+pub fn document_root(node: Node<'_>) -> Node<'_> {
+    ancestors_and_self(node)
+        .find(|n| n.kind() == Kind::Document || n.parent().is_none())
+        .unwrap_or(node)
+}
+
 pub fn is_connected(node: Node<'_>) -> bool {
     let root = root(node);
     root.kind() == Kind::Document && root.flags() & FLAG_FRAGMENT == 0

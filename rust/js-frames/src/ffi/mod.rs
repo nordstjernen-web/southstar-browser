@@ -344,6 +344,10 @@ pub(crate) fn viewport_height() -> f64 {
     southstar_css::viewport().1
 }
 
+pub(crate) fn has_transient_activation(js: Js) -> bool {
+    api::has_transient_activation(js.ptr())
+}
+
 pub(crate) fn halted(js: Js) -> bool {
     api::halted(js.ptr())
 }
@@ -413,7 +417,17 @@ fn navigate_own_frame(
     let Ok(url) = CString::new(scope.to_bytes(url)?) else {
         return Ok(Value::boolean(false));
     };
-    crate::submit::navigate_frame(js, frame, &url, None);
+    let caller = scope.script_caller_handle();
+    let initiator = page::with(js, |page| page.navigating_for.take()).or_else(|| {
+        let realm = caller.unwrap_or_else(|| scope.handle());
+        api::realm_requester(js.ptr(), realm)
+    });
+    let navigation = page::Navigation {
+        url,
+        form_body: None,
+        initiator,
+    };
+    crate::submit::navigate_frame(js, frame, navigation);
     Ok(Value::boolean(true))
 }
 

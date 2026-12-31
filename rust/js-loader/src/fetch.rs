@@ -4,8 +4,10 @@
 //! SPDX-License-Identifier: LicenseRef-NSL-1.0 OR GPL-3.0-or-later
 
 use core::ffi::CStr;
+use std::borrow::Cow;
 
 use southstar_dom::Node;
+use southstar_dom::sandbox::requester;
 use southstar_js_engine::{Scope, Value};
 
 use crate::eval::ScriptKind;
@@ -67,8 +69,10 @@ fn run_external(
         return;
     }
     if starts_with(src, b"blob:") {
-        let base = js.base_url(n);
-        match js.with_blob(src, base.as_deref(), <[u8]>::to_vec) {
+        let document = requester(n)
+            .map(Cow::into_owned)
+            .or_else(|| js.page_document());
+        match js.with_blob(src, document.as_deref(), <[u8]>::to_vec) {
             Some(body) => {
                 js.eval_script_source(n, &body, Some(src), ScriptKind::of(is_module, true));
                 js.dispatch_resource_event(n, c"load");
@@ -106,7 +110,13 @@ fn run_external(
         return;
     }
     let info = js.element_perf_info(n);
-    let fetched = js.fetch(&abs_url, origin, true, c"script", &info);
+    let fetched = js.fetch(
+        &abs_url,
+        (origin, requester(n).as_deref()),
+        true,
+        c"script",
+        &info,
+    );
     let redirected = fetched
         .response
         .as_ref()
@@ -286,7 +296,13 @@ pub(crate) fn load_stylesheet_element(js: Js, n: Node, origin: Option<&CStr>) {
         js.log(&line(&[b"CSP blocked: stylesheet ", abs_url.to_bytes()]));
     } else {
         let info = js.element_perf_info(n);
-        let fetched = js.fetch(&abs_url, origin, false, c"link", &info);
+        let fetched = js.fetch(
+            &abs_url,
+            (origin, requester(n).as_deref()),
+            false,
+            c"link",
+            &info,
+        );
         if fetched
             .response
             .as_ref()
@@ -369,8 +385,9 @@ fn is_https(url: Option<&CStr>) -> bool {
     url.is_some_and(|url| starts_with(url, b"https://"))
 }
 
+pub(crate) const IMPORT_BLOCKED: &[u8] = b"blocked by Content-Security-Policy script-src";
+
 fn module_request_refused(
-    js: Js,
     url: &CStr,
     document: Option<&CStr>,
     top_url: Option<&CStr>,
@@ -378,24 +395,25 @@ fn module_request_refused(
     if (is_https(document) || is_https(top_url)) && starts_with(url, b"http://") {
         return Some(b"mixed content");
     }
-    if !js.is_null() && !js.csp_allows(None, CSP_SCRIPT, url, top_url, None, false) {
-        return Some(b"blocked by Content-Security-Policy script-src");
-    }
     None
 }
 
 fn module_response_refused(
     js: Js,
+    scope: &Scope<'_>,
+    nonced: bool,
     url: &CStr,
     resp: &ffi::Response,
     json: bool,
-    document: Option<&CStr>,
-    top_url: Option<&CStr>,
+    (document, top_url): (Option<&CStr>, Option<&CStr>),
 ) -> Option<&'static [u8]> {
-    if let Some(final_url) = resp.final_url().filter(|final_url| *final_url != url)
-        && let Some(why) = module_request_refused(js, final_url, document, top_url)
-    {
-        return Some(why);
+    if let Some(final_url) = resp.final_url().filter(|final_url| *final_url != url) {
+        if let Some(why) = module_request_refused(final_url, document, top_url) {
+            return Some(why);
+        }
+        if !js.is_null() && !js.import_allowed(scope, final_url, nonced) {
+            return Some(IMPORT_BLOCKED);
+        }
     }
     if resp.status() != 200 {
         return Some(b"non-200 status");
@@ -417,7 +435,7 @@ fn module_response_refused(
     None
 }
 
-fn module_refused(js: Js, scope: &mut Scope<'_>, name: &CStr, why: &[u8]) -> Value {
+pub(crate) fn module_refused(js: Js, scope: &mut Scope<'_>, name: &CStr, why: &[u8]) -> Value {
     if !js.is_null() {
         js.log(&line(&[b"module ", name.to_bytes(), b": ", why]));
     }
@@ -430,6 +448,7 @@ pub(crate) fn module_source(
     scope: &mut Scope<'_>,
     name: &CStr,
     json: bool,
+    nonced: bool,
 ) -> Result<Vec<u8>, Value> {
     if over_limit(js, name) {
         return Err(scope.range_error("module load limit exceeded"));
@@ -442,7 +461,7 @@ pub(crate) fn module_source(
         return Ok(body);
     }
     if starts_with(name, b"blob:") {
-        let requester = js.document_url(scope);
+        let requester = js.requester(scope);
         let Some(body) = js.with_blob(name, requester.as_deref(), <[u8]>::to_vec) else {
             let message = line(&[b"blob module URL not found: ", name.to_bytes()]);
             return Err(reference_error(scope, &message));
@@ -462,21 +481,24 @@ pub(crate) fn module_source(
     }
     let top_url = js.module_top_url();
     let document = js.document_url(scope).or_else(|| top_url.clone());
-    if let Some(why) = module_request_refused(js, name, document.as_deref(), top_url.as_deref()) {
+    if let Some(why) = module_request_refused(name, document.as_deref(), top_url.as_deref()) {
         return Err(module_refused(js, scope, name, why));
     }
     count_load(js, true, 0);
     let info = js.module_perf_info(scope.handle());
-    let fetched = js.fetch(name, top_url.as_deref(), !json, c"script", &info);
+    let requester = js.module_document(scope);
+    let from = (top_url.as_deref(), requester.as_deref());
+    let fetched = js.fetch(name, from, !json, c"script", &info);
     if let Some(resp) = &fetched.response
         && resp.error().is_none()
         && let Some(why) = module_response_refused(
             js,
+            scope,
+            nonced,
             name,
             resp,
             json,
-            document.as_deref(),
-            top_url.as_deref(),
+            (document.as_deref(), top_url.as_deref()),
         )
     {
         drop(fetched);

@@ -9,6 +9,7 @@ mod ffi;
 
 use core::cell::Cell;
 use core::ffi::CStr;
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::ffi::CString;
 use std::rc::Rc;
@@ -148,8 +149,11 @@ pub(crate) fn start_load(js: Js, el: Element, src: Option<&CStr>) {
     let old = with_page(js, |page| page.loads.insert(key(el), load.clone()));
     drop(old);
     let doc_base = ffi::doc_base(js, el);
-    let top_url = doc_base.as_deref().unwrap_or(&load.requested_url);
-    let img = ffi::cache_get(js, &load.requested_url, top_url, &load);
+    let document = southstar_dom::sandbox::requester(el)
+        .map(Cow::into_owned)
+        .or_else(|| ffi::realm_requester(js, realm))
+        .or(doc_base);
+    let img = ffi::cache_get(js, &load.requested_url, document.as_deref(), &load);
     load.img.set(img);
     if img.is_some_and(settled) {
         schedule_ready(&load);
@@ -193,6 +197,12 @@ pub(crate) fn ready_idle(load: Rc<Load>) {
     if ffi::halted(js) || !is_current(&load) {
         return;
     }
+    ffi::in_realm_scope(js, load.realm, || settle(&load));
+    ffi::request_repaint(js);
+}
+
+fn settle(load: &Load) {
+    let js = load.js;
     let Some(el) = load.el.get() else {
         return;
     };
@@ -210,13 +220,12 @@ pub(crate) fn ready_idle(load: Rc<Load>) {
     if let Some(img) = load.img.get() {
         log_failure(js, img);
         if settled(img) {
-            ffi::in_realm_scope(js, load.realm, || fire_load_once(js, el, img.failed()));
+            fire_load_once(js, el, img.failed());
             if img.loaded() {
                 ffi::mark_mutated(js);
             }
         }
     }
-    ffi::request_repaint(js);
 }
 
 pub(crate) fn fire_load_once(js: Js, node: Element, failed: bool) {

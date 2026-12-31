@@ -569,7 +569,9 @@ fn evaluate(scope: &mut Scope<'_>, observer: &Observer, target: &mut Target) -> 
             ratio,
             intersecting,
         };
-        Some(entry(scope, &target.wrapper, &viewport))
+        ffi::with_callback_realm(scope, &observer.callback, |scope| {
+            entry(scope, &target.wrapper, &viewport)
+        })
     } else {
         None
     };
@@ -620,9 +622,10 @@ fn deliver(scope: &mut Scope<'_>, observer: &Observer) {
         }
         drop(target);
         if let Some(entry) = changed {
-            let array = entries.get_or_insert_with(|| scope.new_array());
-            let array = array.clone();
-            set_index(scope, &array, count, entry);
+            ffi::with_callback_realm(scope, &observer.callback, |scope| {
+                let array = entries.get_or_insert_with(|| scope.new_array());
+                set_index(scope, array, count, entry);
+            });
             count += 1;
         }
         i += 1;

@@ -130,10 +130,14 @@ pub(crate) fn start_frame_clock(js: Js, frame: Node<'_>) {
     southstar_js_perf::start_frame_clock(js.ptr(), frame);
 }
 
+fn document_header(document: &CStr) -> Option<CString> {
+    CString::new(southstar_net::document_line(document.to_bytes())).ok()
+}
+
 pub(crate) fn fetch_resource(
     js: Js,
     url: &CStr,
-    top_url: &CStr,
+    (top_url, document): (&CStr, Option<&CStr>),
     header: &CStr,
     form_body: Option<&[u8]>,
 ) -> (Option<Response>, Option<CString>) {
@@ -142,7 +146,12 @@ pub(crate) fn fetch_resource(
         body,
         content_type: Some(c"application/x-www-form-urlencoded"),
     });
-    let fetched = api::fetch_resource(js.ptr(), url, Some(top_url), &[header], upload);
+    let document = document.and_then(document_header);
+    let headers: Vec<&CStr> = [Some(header), document.as_deref()]
+        .into_iter()
+        .flatten()
+        .collect();
+    let fetched = api::fetch_resource(js.ptr(), url, Some(top_url), &headers, upload);
     (fetched.response, fetched.error)
 }
 
@@ -153,7 +162,18 @@ pub(crate) fn fetch_script(
     top_url: &CStr,
 ) -> Option<Response> {
     let info = element_perf_info(js, script);
-    let fetched = api::fetch_subresource(js.ptr(), url, Some(top_url), &[], Some(c"script"), &info);
+    let document = southstar_dom::sandbox::requester(script)
+        .as_deref()
+        .and_then(document_header);
+    let headers: Vec<&CStr> = document.as_deref().into_iter().collect();
+    let fetched = api::fetch_subresource(
+        js.ptr(),
+        url,
+        Some(top_url),
+        &headers,
+        Some(c"script"),
+        &info,
+    );
     fetched.response
 }
 
@@ -308,6 +328,10 @@ pub(crate) fn evaluating<R>(
     f: impl FnOnce() -> R,
 ) -> R {
     api::frame_eval(js.ptr(), script, deadline_us, f)
+}
+
+pub(crate) fn note_nonced_script(js: Js, script: Node<'_>, realm: Ctx, name: &[u8]) {
+    southstar_js_loader::note_nonced_script(js.ptr(), script, realm.handle(), name);
 }
 
 pub(crate) fn purge_frame_callbacks(js: Js, frame: Node<'_>) {

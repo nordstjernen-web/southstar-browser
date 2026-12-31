@@ -390,9 +390,13 @@ fn drain(scope: &mut Scope<'_>) {
             }
             core::mem::take(&mut state.records)
         };
-        let array = records_array(scope, &records);
-        drop(records);
         let callback = observer.callback.clone();
+        let array =
+            ffi::with_callback_realm(scope, &callback, |scope| records_array(scope, &records));
+        drop(records);
+        let Some(array) = array else {
+            continue;
+        };
         let args = [array, wrapper.clone()];
         if let Err(exception) = ffi::call_observer(scope, &callback, wrapper, &args, None, false) {
             crate::report_error(js, scope, "MutationObserver", &exception);

@@ -4,7 +4,7 @@
 //! SPDX-License-Identifier: LicenseRef-NSL-1.0 OR GPL-3.0-or-later
 
 use southstar_dom::Node;
-use southstar_js_engine::{Scope, Value};
+use southstar_js_engine::{ContextHandle, Scope, Value};
 use southstar_js_runtime::api;
 use southstar_js_runtime::api::Page;
 pub(crate) use southstar_js_runtime::api::unwrap_element as unwrap_node;
@@ -84,6 +84,21 @@ pub fn nsr_event_define_cancel_bubble(scope: &mut Scope<'_>, event: &Value) {
 
 pub fn nsr_event_mark_default_prevented(scope: &mut Scope<'_>, event: &Value) {
     crate::event::mark_default_prevented(scope, event);
+}
+
+pub(crate) fn with_target_realm<R>(
+    scope: &mut Scope<'_>,
+    target: Option<Element>,
+    f: impl FnOnce(&mut Scope<'_>) -> R,
+) -> Option<R> {
+    let realm = target.map_or(ContextHandle::NULL, |target| {
+        southstar_js_dispatch::event_realm(js_of(scope), target)
+    });
+    if realm.is_null() || realm == scope.handle() {
+        Some(f(scope))
+    } else {
+        realm.with(f)
+    }
 }
 
 pub fn make_event(scope: &mut Scope<'_>, kind: &str, target: Option<Node<'_>>) -> Value {

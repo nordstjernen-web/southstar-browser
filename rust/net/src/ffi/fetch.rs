@@ -360,7 +360,12 @@ pub fn fetch_hop(f: &Fetch, location: &mut Option<Vec<u8>>) -> Result<Response, 
 
     let cookies_allowed = request_http
         && request::credentials_permit(f.headers, &url, document)
-        && credentials::cookies_allowed(&url, f.top_url, &partition);
+        && credentials::cookies_allowed(
+            &url,
+            f.top_url,
+            document.filter(|_| !is_navigation),
+            &partition,
+        );
     let cookie_jar = if cookies_allowed {
         storage::cookie_jar_path(Some(&partition), false)
     } else {
@@ -646,7 +651,9 @@ pub fn fetch(f: &Fetch) -> Result<Response, Failure> {
             r.redirect_count = hops as c_int;
             return Ok(resp);
         }
-        if navigation && crate::safety::blocks_navigation(&next) {
+        if (navigation || request::is_download(f.headers))
+            && crate::safety::blocks_navigation(&next)
+        {
             r.error = Some(cstr(b"redirect to a blocked site stopped"));
             r.final_url = Some(cstr(&next));
             r.redirect_count = hops as c_int;

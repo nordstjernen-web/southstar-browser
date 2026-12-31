@@ -496,6 +496,22 @@ pub const SEATBELT_HEAD: &[u8] = b"(version 1)\n\
 \x20 (subpath \"/tmp\")\n\
 \x20 (subpath \"/dev\")\n";
 
+pub const SEATBELT_RENDERER_TAIL: &[u8] = b"(deny process-exec*)\n\
+(deny process-fork)\n\
+(deny appleevent-send)\n\
+(deny user-preference-write)\n";
+
+pub fn below_home(home: &[u8], dir: &[u8]) -> bool {
+    let Some(rest) = dir.strip_prefix(home).filter(|_| !home.is_empty()) else {
+        return false;
+    };
+    let hidden = rest.windows(2).any(|pair| pair == b"/.");
+    let library = rest
+        .get(..8)
+        .is_some_and(|start| start.eq_ignore_ascii_case(b"/Library"));
+    rest.len() > 1 && rest[0] == b'/' && !hidden && !library
+}
+
 pub fn zone_identifier(url: Option<&[u8]>) -> Vec<u8> {
     let mut zone = b"[ZoneTransfer]\r\nZoneId=3\r\n".to_vec();
     if let Some(url) = url.filter(|url| !url.is_empty()) {

@@ -34,6 +34,13 @@ pub fn dispatch_event(js: Option<Page>, target: Node<'_>, kind: &str) -> (bool, 
     })
 }
 
+pub fn event_realm(js: Option<Page>, target: Node<'_>) -> ContextHandle {
+    match (live(js), element(target)) {
+        (Some(js), Some(target)) => crate::dispatch::event_realm(js, target),
+        _ => ContextHandle::NULL,
+    }
+}
+
 pub fn dispatch_built_event(
     js: Option<Page>,
     target: Node<'_>,

@@ -75,29 +75,31 @@ fn finish_event(scope: &mut Scope<'_>, event: &Value) -> bool {
     truthy(scope, event, "defaultPrevented")
 }
 
+pub(crate) fn event_realm(js: Js, target: Element) -> ContextHandle {
+    let owner = nearest_document(Some(target)).or_else(|| target.parent());
+    let target_ctx = owner.map_or(ContextHandle::NULL, |owner| js.realm_for_node(owner));
+    if !target_ctx.is_null() {
+        return target_ctx;
+    }
+    let mut root = target;
+    while let Some(parent) = root.parent() {
+        root = parent;
+    }
+    let main_realm = js.main_realm();
+    if !is_real_document(root) || main_realm.is_null() {
+        js.ctx()
+    } else {
+        main_realm
+    }
+}
+
 pub(crate) fn dispatch_built(js: Js, target: Element, kind: &str, event: Value) -> (bool, bool) {
     if js.is_null() {
         return (false, false);
     }
     southstar_svg::smil::dom_event(target, kind.as_bytes());
-    let saved_ctx = js.ctx();
     let target_doc = nearest_document(Some(target));
-    let target_ctx = target_doc
-        .or_else(|| target.parent())
-        .map_or(ContextHandle::NULL, |owner| js.realm_for_node(owner));
-    let mut root = target;
-    while let Some(parent) = root.parent() {
-        root = parent;
-    }
-    let detached = !is_real_document(root);
-    let main_realm = js.main_realm();
-    let ctx = if !target_ctx.is_null() {
-        target_ctx
-    } else if detached || main_realm.is_null() {
-        saved_ctx
-    } else {
-        main_realm
-    };
+    let ctx = event_realm(js, target);
     let frame = target_doc.and_then(|doc| doc.parent().map(|frame| (doc, frame)));
     js.in_dispatch_scope(ctx, frame, || {
         let budget = js.budget_enter();

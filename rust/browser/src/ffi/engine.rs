@@ -206,6 +206,15 @@ pub fn paint_set_anim(anim: Option<Anim>) {
     southstar_paint::set_anim(anim);
 }
 
+pub fn install_safety_hooks() {
+    southstar_net::set_safety_hooks(southstar_net::SafetyHooks {
+        blocks_navigation: |url| {
+            southstar_safebrowsing::check_url(url) != southstar_safebrowsing::Verdict::Safe
+        },
+        status_rows: southstar_safebrowsing::status_rows,
+    });
+}
+
 pub fn init_subsystems() {
     southstar_config::init();
     if southstar_config::get().is_some_and(|c| c.harden_allocator != 0) {
@@ -219,12 +228,7 @@ pub fn init_subsystems() {
     southstar_paint::register_font_oracle();
     southstar_spellcheck::init();
     southstar_bytecode_cache::init();
-    southstar_net::set_safety_hooks(southstar_net::SafetyHooks {
-        blocks_navigation: |url| {
-            southstar_safebrowsing::check_url(url) != southstar_safebrowsing::Verdict::Safe
-        },
-        status_rows: southstar_safebrowsing::status_rows,
-    });
+    install_safety_hooks();
     southstar_safebrowsing::start();
 }
 

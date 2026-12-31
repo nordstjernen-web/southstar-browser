@@ -56,7 +56,7 @@ local file system outside the sandbox are trusted.
 | | Renderer | Shell | Media helpers |
 |---|---|---|---|
 | Linux | Landlock, seccomp with argument filters | Landlock (wider), no seccomp | Landlock (wider), seccomp without argument filters |
-| macOS | Seatbelt, writes only | Seatbelt, writes only | none |
+| macOS | Seatbelt, writes and new processes | Seatbelt, writes only | none |
 | Windows | mitigation policies, no child processes | mitigation policies | none |
 
 ### Linux (`rust/sandbox`)
@@ -102,9 +102,11 @@ code segments, and export no symbols.
 ### macOS
 
 The renderer and the shell apply a Seatbelt profile (`sandbox_init`) that
-denies file writes outside Southstar's own directories, Downloads and the
-temporary directories. Reads, network access and `exec` are not restricted,
-there is no system-call filter, and the profile fails open with a warning.
+denies file writes outside Southstar's own directories and the temporary
+directories; the shell may also write to Downloads. In the renderer it also
+denies starting programs, sending Apple events and writing preferences.
+Reads, network access and Mach services are not restricted, there is no
+system-call filter, and the profile fails open with a warning.
 The App Sandbox is not used because it forbids starting the renderer
 processes (`docs/macOS.md`).
 
@@ -152,6 +154,14 @@ All requests go through the in-tree HTTP client (`rust/http`).
   site (scheme, registrable domain from the Public Suffix List, port).
   Third-party cookies are blocked by default. IndexedDB is keyed by the top
   page's origin.
+- **Requests name their document.** What a frame asks for is judged by the
+  frame's own document as well as the page: a cross-site frame, or one with
+  an opaque origin, sends no cookies while third-party cookies are blocked.
+  Web fonts are the exception and are requested in the page's name.
+- **Object URLs** resolve only for a document of the origin that made them;
+  those of an opaque document only for that document.
+- **Service workers** are registered by the page's own origin only, from a
+  script with a JavaScript type and no redirect.
 - **Cookies** honour `HttpOnly`, `Secure`, `SameSite`, `Path`, `Domain`, the
   `__Host-` and `__Secure-` prefixes and expiry. `HttpOnly` cookies are
   never visible to script, and `document.cookie` cannot set `Secure` from an
@@ -165,13 +175,16 @@ All requests go through the in-tree HTTP client (`rust/http`).
 - **CSP** enforces `default-src`, `script-src`, `style-src`, `img-src`,
   `media-src`, `connect-src`, `font-src`, `frame-src`, `child-src`,
   `worker-src`, `object-src`, `base-uri`, `form-action` and
-  `frame-ancestors`, with nonces, hashes and `'strict-dynamic'`.
+  `frame-ancestors`, with nonces, hashes and `'strict-dynamic'`. A module
+  import is judged by the policy of the document it runs in, and inherits a
+  nonce only from a script that a nonce let in.
 - **Also enforced:** Subresource Integrity, `X-Frame-Options`,
   `X-Content-Type-Options: nosniff`, and the MIME type and status of module
   scripts.
 - **`<iframe sandbox>`** is enforced, and nested frames inherit the
   intersection: scripts, same-origin, forms, modals, popups, downloads and
-  top navigation.
+  top navigation. A link or form goes to its own frame unless its target
+  says otherwise.
 - **Permissions.** Camera and microphone need the user's answer to a prompt
   for each origin. Geolocation is always denied. WebRTC and EME are stubs
   that connect to nothing and offer no key system.
@@ -215,7 +228,8 @@ stack.
   `0600` on Unix. Cache, cookie-jar and storage file names are SHA-256
   hashes, never bytes chosen by a site.
 - **Downloads** are named safely, capped at 1 GiB, and executable types
-  wait for the user's consent.
+  wait for the user's consent. The address and its redirects are checked
+  against Safe Browsing, and a page names only files of its own origin.
 
 ## Known limits
 
@@ -244,6 +258,8 @@ stack.
   setting.
 - **Cross-origin script errors** thrown later, from a handler or a timer,
   are reported in full.
+- **The text selection is page-wide**, so a frame can read what the user
+  selected in another one with `getSelection().toString()`.
 - **Extension content scripts run in the page's realm**, so a page can
   interfere with them.
 - **Downloads are fetched by the shell**, outside the renderer sandbox.

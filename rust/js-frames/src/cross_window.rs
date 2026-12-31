@@ -3,6 +3,9 @@
 //! Copyright 2026 Andreas Røsdal
 //! SPDX-License-Identifier: LicenseRef-NSL-1.0 OR GPL-3.0-or-later
 
+use std::borrow::Cow;
+use std::ffi::CString;
+
 use southstar_js_engine::{Scope, Value};
 
 use crate::bootstrap;
@@ -82,11 +85,36 @@ fn send(scope: &mut Scope<'_>, _this: &Value, args: &[Value], data: &[Value]) ->
     nsr_window_post_message_from(scope, target, source, given)
 }
 
+fn accessor_document(js: Js, accessor: &Value) -> Option<CString> {
+    frame_windows(js)
+        .iter()
+        .find(|(_, held)| held.same_object(accessor))
+        .and_then(|(frame, _)| ffi::frame_node(*frame))
+        .and_then(owner::document_node)
+        .and_then(|doc| southstar_dom::sandbox::requester(doc).map(Cow::into_owned))
+        .or_else(|| Some(crate::ffi::load::top_url(js)))
+}
+
+fn may_navigate(scope: &mut Scope<'_>, target: &Value, accessor: &Value) -> bool {
+    let js = Js::of_ctx(ffi::scope_ctx(scope));
+    let windows = frame_windows(js);
+    let frame_of = |window: &Value| {
+        windows
+            .iter()
+            .find(|(_, held)| held.same_object(window))
+            .and_then(|(frame, _)| ffi::frame_node(*frame))
+    };
+    let Some(from) = frame_of(accessor) else {
+        return true;
+    };
+    crate::submit::may_navigate_frame(js, from, frame_of(target))
+}
+
 fn navigate(scope: &mut Scope<'_>, _this: &Value, args: &[Value], data: &[Value]) -> JsResult {
-    let ([target], [url, replace, ..]) = (data, args) else {
+    let ([target, accessor], [url, replace, ..]) = (data, args) else {
         return Ok(Value::undefined());
     };
-    if !url.is_string() {
+    if !url.is_string() || !may_navigate(scope, target, accessor) {
         return Ok(Value::undefined());
     }
     let Ok(location) = scope.get(target, "location") else {
@@ -95,6 +123,9 @@ fn navigate(scope: &mut Scope<'_>, _this: &Value, args: &[Value], data: &[Value]
     if !location.is_object() {
         return Ok(Value::undefined());
     }
+    let js = Js::of_ctx(ffi::scope_ctx(scope));
+    let initiator = accessor_document(js, accessor);
+    page::with(js, |page| page.navigating_for = initiator);
     if scope.to_bool(replace) {
         if let Ok(method) = scope.get(&location, "replace")
             && scope.is_function(&method)
@@ -104,6 +135,7 @@ fn navigate(scope: &mut Scope<'_>, _this: &Value, args: &[Value], data: &[Value]
     } else {
         drop(scope.set(&location, "href", url.clone()));
     }
+    page::with(js, |page| page.navigating_for = None);
     Ok(Value::undefined())
 }
 
@@ -221,7 +253,7 @@ fn make(ctx: Ctx, target: Value, up: Option<Value>) -> Value {
         let pair = [target.clone(), global.clone()];
         [
             scope.bound_function("postMessage", 4, send, &pair),
-            scope.bound_function("navigate", 2, navigate, one),
+            scope.bound_function("navigate", 2, navigate, &pair),
             scope.bound_function("closed", 0, closed, one),
             scope.bound_function("length", 0, length, one),
             scope.bound_function("act", 1, act, one),

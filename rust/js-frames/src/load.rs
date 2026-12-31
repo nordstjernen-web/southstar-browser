@@ -15,11 +15,11 @@ use crate::ffi::{self, Js};
 use crate::globals;
 use crate::origin::{self, opaque_by_sandbox};
 use crate::owner;
-use crate::page::{self, FramePolicy};
+use crate::page::{self, FramePolicy, Navigation};
 use crate::realm::frame_of;
-use crate::sandbox;
 use crate::schedule;
 use crate::scripts;
+use southstar_dom::sandbox;
 
 const MAX_FRAME_DEPTH: usize = 20;
 const MAX_SAME_URL_ANCESTORS: usize = 2;
@@ -246,7 +246,7 @@ fn fetch_source(
     iframe: Node<'_>,
     src: &CStr,
     origin: &CStr,
-    form_body: Option<&[u8]>,
+    navigation: Option<&Navigation>,
 ) -> Fetched {
     let mut fetched = Fetched {
         abs_url: ffi::resolve_url(
@@ -277,8 +277,17 @@ fn fetch_source(
     let start_us = southstar_glib::monotonic_us();
     let top = load::top_url(js);
     let top = non_empty(Some(&top)).unwrap_or(origin);
-    let (mut resp, error) =
-        load::fetch_resource(js, &abs_url, top, fetch_dest(iframe, kind), form_body);
+    let embedder = iframe.parent().and_then(sandbox::requester);
+    let document = navigation
+        .and_then(|navigation| navigation.initiator.as_deref())
+        .or(embedder.as_deref());
+    let (mut resp, error) = load::fetch_resource(
+        js,
+        &abs_url,
+        (top, document),
+        fetch_dest(iframe, kind),
+        navigation.and_then(|navigation| navigation.form_body.as_deref()),
+    );
     let download = resp.as_ref().is_some_and(|resp| {
         schedule::response_is_download(
             resp.error(),
@@ -748,13 +757,9 @@ pub(crate) fn load_now(js: Js, iframe: Node<'_>) {
         non_empty(srcdoc.as_deref()),
         non_empty(src.as_deref()),
     ) {
-        (Some(navigation), _, _) => fetch_source(
-            js,
-            iframe,
-            &navigation.url,
-            &origin,
-            navigation.form_body.as_deref(),
-        ),
+        (Some(navigation), _, _) => {
+            fetch_source(js, iframe, &navigation.url, &origin, Some(navigation))
+        }
         (None, Some(srcdoc), _) => Fetched {
             abs_url: Some(origin.clone()),
             decoded: Some(srcdoc.to_bytes().to_vec()),

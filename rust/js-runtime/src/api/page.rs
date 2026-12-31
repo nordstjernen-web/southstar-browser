@@ -6,6 +6,7 @@
 use core::cell::Cell;
 use core::ffi::{CStr, c_int, c_void};
 use core::ptr::{self, NonNull};
+use std::borrow::Cow;
 use std::ffi::CString;
 use std::rc::Rc;
 
@@ -17,7 +18,7 @@ use southstar_layout::BoxRef;
 
 use crate::budget;
 use crate::ffi::state::PageState;
-use crate::ffi::{self, Js, NavigationTiming, NsJs, glue, record, scopes, wrapper};
+use crate::ffi::{self, Js, NavigationTiming, NsJs, glue, record, scopes};
 use crate::{scheduling, worker};
 
 const TRANSIENT_ACTIVATION_US: i64 = 5_000_000;
@@ -120,15 +121,6 @@ pub fn ce_main_doc(js: Option<Page>) -> Option<Node<'static>> {
     record::ce_main_doc(js)
 }
 
-pub fn iframe_document_node(js: Option<Page>) -> Option<Node<'static>> {
-    Js::of(js)?
-        .st()
-        .iframe_doc
-        .borrow()
-        .as_ref()
-        .and_then(wrapper::unwrap)
-}
-
 pub fn current_url(js: Option<Page>) -> CString {
     page_url(js).unwrap_or_default()
 }
@@ -171,6 +163,32 @@ pub fn set_document(js: Option<Page>, doc: Option<Node<'_>>, origin: Option<&CSt
 
 pub fn realm_url(js: Option<Page>, realm: ContextHandle) -> Option<CString> {
     scopes::realm_url(Js::of(js)?, realm)
+}
+
+pub fn realm_is_opaque(js: Option<Page>, realm: ContextHandle) -> bool {
+    realm_requester(js, realm)
+        .is_some_and(|document| southstar_url::bytes::is_opaque_document(document.to_bytes()))
+}
+
+pub fn realm_requester(js: Option<Page>, realm: ContextHandle) -> Option<CString> {
+    let page = Js::of(js)?;
+    let frame = (!realm.is_null())
+        .then(|| scopes::frame_of_realm(page, realm))
+        .flatten();
+    let state = page.st();
+    let opaque_worker = state.worker_host.borrow().is_some()
+        && state.document_origin.borrow().as_deref() == Some(c"null");
+    if opaque_worker {
+        return Some(southstar_url::bytes::opaque_document(
+            core::ptr::from_ref(&*state).addr(),
+        ));
+    }
+    frame
+        .and_then(|frame| scopes::iframe_document_node(Some(frame)))
+        .and_then(southstar_dom::sandbox::requester)
+        .map(Cow::into_owned)
+        .or_else(|| realm_url(js, realm))
+        .or_else(|| page_url(js))
 }
 
 pub fn realm_document_url(js: Option<Page>, realm: ContextHandle) -> Option<CString> {

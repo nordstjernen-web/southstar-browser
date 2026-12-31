@@ -40,7 +40,7 @@ impl ImageCache {
 
 #[derive(Default)]
 pub struct Wanted {
-    order: RefCell<Vec<CString>>,
+    order: RefCell<Vec<(CString, Option<CString>)>>,
     set: RefCell<HashSet<CString>>,
 }
 
@@ -53,13 +53,15 @@ impl Wanted {
         self.set.borrow().contains(url)
     }
 
-    pub fn add(&self, url: &CStr) {
+    pub fn add(&self, url: &CStr, document: Option<&CStr>) {
         if self.set.borrow_mut().insert(url.to_owned()) {
-            self.order.borrow_mut().push(url.to_owned());
+            self.order
+                .borrow_mut()
+                .push((url.to_owned(), document.map(CStr::to_owned)));
         }
     }
 
-    fn keys(&self) -> Vec<CString> {
+    fn keys(&self) -> Vec<(CString, Option<CString>)> {
         self.order.borrow().clone()
     }
 
@@ -70,9 +72,9 @@ impl Wanted {
     pub fn exclude_and_record(&self, requested: &mut HashSet<CString>) {
         self.order
             .borrow_mut()
-            .retain(|key| !requested.contains(key));
+            .retain(|(key, _)| !requested.contains(key));
         self.set.borrow_mut().retain(|key| !requested.contains(key));
-        requested.extend(self.order.borrow().iter().cloned());
+        requested.extend(self.order.borrow().iter().map(|(key, _)| key.clone()));
     }
 }
 
@@ -88,17 +90,23 @@ pub fn fetch_images_blocking(wanted: &Wanted, base: &CStr, cache: ImageCache) {
         pending: Cell::new(wanted.len()),
         cache,
     });
-    for key in wanted.keys() {
+    for (key, document) in wanted.keys() {
         let st = Rc::clone(&state);
-        net::request_async(&key.clone(), base, Dest::Image, move |outcome| {
-            if let Ok(resp) = outcome {
-                st.cache.store(&key, &resp);
-            }
-            st.pending.set(st.pending.get() - 1);
-            if st.pending.get() == 0 {
-                st.main_loop.quit();
-            }
-        });
+        net::request_async(
+            &key.clone(),
+            base,
+            document.as_deref(),
+            Dest::Image,
+            move |outcome| {
+                if let Ok(resp) = outcome {
+                    st.cache.store(&key, &resp);
+                }
+                st.pending.set(st.pending.get() - 1);
+                if st.pending.get() == 0 {
+                    st.main_loop.quit();
+                }
+            },
+        );
     }
     state.main_loop.run_blocking();
 }
@@ -143,11 +151,17 @@ pub fn start_session(
         cache,
         arrived: RefCell::new(Some(arrived)),
     });
-    for key in wanted.keys() {
+    for (key, document) in wanted.keys() {
         let s = Rc::clone(&session);
-        net::request_async(&key.clone(), base, Dest::Image, move |outcome| {
-            s.image_fetched(&key, outcome);
-        });
+        net::request_async(
+            &key.clone(),
+            base,
+            document.as_deref(),
+            Dest::Image,
+            move |outcome| {
+                s.image_fetched(&key, outcome);
+            },
+        );
     }
     ImageSession(session)
 }

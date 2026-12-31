@@ -225,6 +225,7 @@ fn is_frame(n: Node) -> bool {
 
 pub struct Expand<'a> {
     pub top_url: Option<&'a CStr>,
+    pub document: Option<&'a CStr>,
     pub cache: Option<CssCache>,
     pub render_blocking: bool,
     pub in_frame: bool,
@@ -258,6 +259,7 @@ fn append_expanded(
             let f = CssFetch {
                 url: &abs,
                 top_url: x.top_url,
+                document: x.document,
                 strict_mime: true,
                 initiator: c"css",
                 render_blocking: x.render_blocking,
@@ -345,6 +347,7 @@ impl<'a> Collect<'a, '_> {
         if let Some(sh) = ffi::merged_styles_cached(&self.run, base) {
             let x = Expand {
                 top_url: self.top_url,
+                document: None,
                 cache: self.cache,
                 render_blocking: false,
                 in_frame: self.frame_depth > 0,
@@ -441,6 +444,7 @@ impl<'a> Collect<'a, '_> {
     }
 
     fn inline_style(&mut self, n: Node, base: Option<&CStr>) {
+        let document = southstar_dom::sandbox::requester(n);
         let Some(css) = ffi::style_element_text(n) else {
             return;
         };
@@ -455,6 +459,7 @@ impl<'a> Collect<'a, '_> {
             if let Some(sh) = ffi::stylesheet_from_style_element_cached(n, base) {
                 let x = Expand {
                     top_url: self.top_url,
+                    document: document.as_deref(),
                     cache: self.cache,
                     render_blocking: node_in_head(n),
                     in_frame: self.frame_depth > 0,
@@ -467,6 +472,7 @@ impl<'a> Collect<'a, '_> {
     }
 
     fn link(&mut self, n: Node, base: Option<&CStr>) {
+        let document = southstar_dom::sandbox::requester(n);
         let rel = n.attr(c"rel").map(CStr::to_bytes);
         let Some(href) = n.attr(c"href").filter(|h| !h.is_empty()) else {
             return;
@@ -487,6 +493,7 @@ impl<'a> Collect<'a, '_> {
         let f = CssFetch {
             url: &abs,
             top_url: self.top_url,
+            document: document.as_deref(),
             strict_mime: self.strict_css_mime,
             initiator: c"link",
             render_blocking: blocking,
@@ -504,6 +511,7 @@ impl<'a> Collect<'a, '_> {
             seen.insert(abs.to_bytes().to_vec());
             let x = Expand {
                 top_url: self.top_url,
+                document: document.as_deref(),
                 cache: self.cache,
                 render_blocking: blocking,
                 in_frame: self.frame_depth > 0,

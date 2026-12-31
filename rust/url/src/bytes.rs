@@ -5,6 +5,7 @@
 
 use std::borrow::Cow;
 use std::cell::RefCell;
+use std::ffi::CString;
 
 use crate::{Host, Scheme, Setter, Url};
 
@@ -161,9 +162,22 @@ pub fn same_origin(a: &[u8], b: &[u8]) -> bool {
     }
 }
 
-pub fn blob_url_reachable(blob_url: &[u8], requester: &[u8]) -> bool {
+const OPAQUE_DOCUMENT: &str = "about:blank?opaque-";
+
+pub fn opaque_document(id: usize) -> CString {
+    CString::new(format!("{OPAQUE_DOCUMENT}{id:x}")).unwrap_or_default()
+}
+
+pub fn is_opaque_document(requester: &[u8]) -> bool {
+    requester.starts_with(OPAQUE_DOCUMENT.as_bytes())
+}
+
+pub fn blob_url_reachable(blob_url: &[u8], creator: &[u8], requester: &[u8]) -> bool {
     if blob_inner(blob_url).is_none() {
         return false;
+    }
+    if is_opaque_document(creator) || is_opaque_document(requester) {
+        return creator == requester;
     }
     match origin_from(blob_url) {
         Some(_) => same_origin(blob_url, requester),

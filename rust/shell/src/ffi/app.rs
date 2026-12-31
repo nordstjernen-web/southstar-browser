@@ -177,6 +177,7 @@ pub(super) fn ns_procapp_run(startup_url: &CStr, private_mode: bool) -> c_int {
     }
     clear_http_caches(false);
     southstar_net::init();
+    southstar_browser::install_safety_hooks();
     if !private_mode {
         southstar_history::init();
     }

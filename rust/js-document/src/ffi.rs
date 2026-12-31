@@ -52,6 +52,10 @@ pub(crate) fn is_realm_document(scope: &mut Scope<'_>, doc: &Value) -> bool {
     crate::realm::is_realm_document(scope, doc)
 }
 
+pub(crate) fn realm_document(scope: &Scope<'_>) -> Option<Element> {
+    api::realm_document(scope)
+}
+
 pub(crate) fn current_document(js: Js) -> Option<Element> {
     api::current_document(js.0)
 }

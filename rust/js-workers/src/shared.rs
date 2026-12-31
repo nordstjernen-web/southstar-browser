@@ -103,8 +103,12 @@ pub(crate) fn construct(scope: &mut Scope<'_>, new_target: &Value, args: &[Value
     let proto = worker::prototype_of(scope, new_target);
     let outside = ports::new_port(scope)?;
     let name = resolved.name.clone().unwrap_or_default();
-    let constructor_origin = ffi::url_origin_from(&resolved.base_url()).unwrap_or_default();
-    let existing = if resolved.fails {
+    let constructor_origin = if resolved.owner_opaque {
+        "null".to_owned()
+    } else {
+        ffi::url_origin_from(&resolved.base_url()).unwrap_or_default()
+    };
+    let existing = if resolved.fails || resolved.owner_opaque {
         None
     } else {
         find(&constructor_origin, &resolved.url, &name)

@@ -1104,7 +1104,29 @@ pub(crate) fn document_root_for(scope: &mut Scope<'_>, this: &Value) -> Option<N
     if let Some(root) = super::wrapper::unwrap(this).filter(|root| root.kind() == Kind::Document) {
         return Some(root);
     }
-    record(page_of(scope))?.current_doc()
+    realm_document(scope)
+}
+
+pub(crate) fn realm_document(scope: &Scope<'_>) -> Option<Node<'static>> {
+    let js = page_of(scope);
+    match crate::api::context_frame(js, scope.handle()) {
+        Some(frame) => {
+            let doc = (crate::api::frames_hooks().document_node)(frame)?;
+            doc.downgrade().get()
+        }
+        None => {
+            let doc = record(js)?.current_doc()?;
+            let framed = doc.parent().is_some()
+                && !js.is_none_or(|js| {
+                    (crate::api::frames_hooks().node_realm_context)(js, doc).is_null()
+                });
+            if framed {
+                southstar_dom::tree::root(doc).downgrade().get()
+            } else {
+                Some(doc)
+            }
+        }
+    }
 }
 
 pub(crate) fn ce_main_doc(js: Option<Page>) -> Option<Node<'static>> {

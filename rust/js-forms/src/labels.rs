@@ -3,6 +3,7 @@
 //! Copyright 2026 Andreas Røsdal
 //! SPDX-License-Identifier: LicenseRef-NSL-1.0 OR GPL-3.0-or-later
 
+use southstar_dom::serialize::is_embedded_doc;
 use southstar_dom::{children, index};
 use southstar_js_engine::{Scope, Value};
 
@@ -20,18 +21,20 @@ pub(crate) fn first_labelable_descendant(node: Element, depth: i32) -> Option<El
     if depth >= MAX_DEPTH {
         return None;
     }
-    children(node).find_map(|child| {
-        if is_labelable(child) {
-            Some(child)
-        } else {
-            first_labelable_descendant(child, depth + 1)
-        }
-    })
+    children(node)
+        .filter(|child| !is_embedded_doc(*child))
+        .find_map(|child| {
+            if is_labelable(child) {
+                Some(child)
+            } else {
+                first_labelable_descendant(child, depth + 1)
+            }
+        })
 }
 
 pub(crate) fn associated_control(label: Element) -> Option<Element> {
     match label.attr(c"for") {
-        Some(id) => index::find_by_id(label.root(), id).filter(|t| is_labelable(*t)),
+        Some(id) => index::find_by_id(label.document_root(), id).filter(|t| is_labelable(*t)),
         None => first_labelable_descendant(label, 0),
     }
 }

@@ -25,6 +25,7 @@ pub(crate) struct Frame(pub WeakNode);
 pub(crate) struct Navigation {
     pub url: CString,
     pub form_body: Option<Vec<u8>>,
+    pub initiator: Option<CString>,
 }
 
 #[derive(Default)]
@@ -63,6 +64,7 @@ pub(crate) struct Page {
     pub cloners: HashMap<Ctx, Shared>,
     pub cloners_made: bool,
     pub initial_blank: HashMap<Frame, Ctx>,
+    pub navigating_for: Option<CString>,
     pub pending_loads: Vec<Frame>,
     pub deferred_loads: Vec<Frame>,
     pub iframe_globals: HashMap<Frame, Vec<CString>>,

@@ -104,7 +104,12 @@ fn size_list(scope: &mut Scope<'_>, inline_size: f64, block_size: f64) -> Value 
     list
 }
 
-fn build_entry(scope: &mut Scope<'_>, target: &Value, observed_box: &[u8]) -> (f64, f64, Value) {
+fn build_entry(
+    scope: &mut Scope<'_>,
+    callback: &Value,
+    target: &Value,
+    observed_box: &[u8],
+) -> (f64, f64, Option<Value>) {
     let (mut content_w, mut content_h, mut content_x, mut content_y) = (0.0, 0.0, 0.0, 0.0);
     let (mut border_left, mut border_top) = (0.0, 0.0);
     let mut border = Rect {
@@ -134,24 +139,27 @@ fn build_entry(scope: &mut Scope<'_>, target: &Value, observed_box: &[u8]) -> (f
         b"device-pixel-content-box" => (device_w, device_h),
         _ => (content_w, content_h),
     };
-    let content_size = size_list(scope, content_w, content_h);
-    let border_size = size_list(scope, border.w, border.h);
-    let device_size = size_list(scope, device_w, device_h);
-    let entry = scope.new_object();
-    set(scope, &entry, "target", target.clone());
-    let content_rect = ffi::dom_rect(
-        scope,
-        Rect {
-            x: content_x,
-            y: content_y,
-            w: content_w,
-            h: content_h,
-        },
-    );
-    set(scope, &entry, "contentRect", content_rect);
-    set(scope, &entry, "borderBoxSize", border_size);
-    set(scope, &entry, "contentBoxSize", content_size);
-    set(scope, &entry, "devicePixelContentBoxSize", device_size);
+    let entry = ffi::with_callback_realm(scope, callback, |scope| {
+        let content_size = size_list(scope, content_w, content_h);
+        let border_size = size_list(scope, border.w, border.h);
+        let device_size = size_list(scope, device_w, device_h);
+        let entry = scope.new_object();
+        set(scope, &entry, "target", target.clone());
+        let content_rect = ffi::dom_rect(
+            scope,
+            Rect {
+                x: content_x,
+                y: content_y,
+                w: content_w,
+                h: content_h,
+            },
+        );
+        set(scope, &entry, "contentRect", content_rect);
+        set(scope, &entry, "borderBoxSize", border_size);
+        set(scope, &entry, "contentBoxSize", content_size);
+        set(scope, &entry, "devicePixelContentBoxSize", device_size);
+        entry
+    });
     (observed_w, observed_h, entry)
 }
 
@@ -192,14 +200,16 @@ fn deliver(scope: &mut Scope<'_>, observer: &Value) {
             .unwrap_or_else(|_| Value::undefined());
         let box_name =
             crate::text_of(scope, &box_value).unwrap_or_else(|_| b"content-box".to_vec());
-        let (w, h, entry) = build_entry(scope, &target, &box_name);
+        let (w, h, entry) = build_entry(scope, &callback, &target, &box_name);
         let changed = last_size(scope, &widths, &heights, i)
             .is_none_or(|(last_w, last_h)| w != last_w || h != last_h);
-        if changed {
+        if let (Some(entry), true) = (entry, changed) {
             set_index(scope, &widths, i, Value::number(w));
             set_index(scope, &heights, i, Value::number(h));
-            let array = entries.get_or_insert_with(|| scope.new_array()).clone();
-            set_index(scope, &array, count, entry);
+            ffi::with_callback_realm(scope, &callback, |scope| {
+                let array = entries.get_or_insert_with(|| scope.new_array());
+                set_index(scope, array, count, entry);
+            });
             count += 1;
         }
     }

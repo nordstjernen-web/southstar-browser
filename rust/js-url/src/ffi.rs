@@ -6,6 +6,7 @@
 use core::ffi::{CStr, c_int};
 pub(crate) use southstar_js_bind::host::construct as host_construct;
 use southstar_unicode::until_nul;
+use std::ffi::CString;
 
 use southstar_glib as glib;
 use southstar_js_bind::host::{self, HostKind};
@@ -60,9 +61,18 @@ pub(crate) fn url_parts(url: &[u8]) -> Option<Parts> {
 
 pub(crate) fn document_origin(scope: &Scope<'_>, js: Js) -> Option<Vec<u8>> {
     let page = js.page()?;
+    if api::realm_is_opaque(Some(page), scope.handle()) {
+        return None;
+    }
     let url =
         api::realm_url(Some(page), scope.handle()).unwrap_or_else(|| api::current_url(Some(page)));
     southstar_url::bytes::origin_from(url.to_bytes())
+}
+
+pub(crate) fn requester(scope: &Scope<'_>, js: Js) -> Vec<u8> {
+    api::realm_requester(js.page(), scope.handle())
+        .map(CString::into_bytes)
+        .unwrap_or_default()
 }
 
 pub(crate) fn random_uuid() -> Vec<u8> {
@@ -186,10 +196,7 @@ pub fn blob_url_lookup(
 ) -> Option<crate::registry::Blob> {
     js?;
     let requester = requester.filter(|requester| !requester.is_empty())?;
-    if !southstar_url::bytes::blob_url_reachable(url, requester) {
-        return None;
-    }
-    crate::registry::lookup(Js(js), url)
+    crate::registry::lookup(Js(js), url, requester)
 }
 
 pub fn nsr_blob_bytes(scope: &mut Scope<'_>, blob: &Value) -> Vec<u8> {

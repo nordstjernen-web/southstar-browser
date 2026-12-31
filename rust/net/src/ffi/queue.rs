@@ -32,7 +32,8 @@ const PRECONNECT_CONNECT_TIMEOUT_S: i64 = 6;
 const PRECONNECT_TIMEOUT_S: i64 = 10;
 const DLOG_NET: c_int = 4;
 
-pub type BlobResolver = fn(url: &[u8]) -> Option<(Arc<[u8]>, Option<Vec<u8>>)>;
+pub type BlobResolver =
+    fn(url: &[u8], requester: Option<&[u8]>) -> Option<(Arc<[u8]>, Option<Vec<u8>>)>;
 pub type Outcome = Result<Response, Vec<u8>>;
 
 type Done = Box<dyn FnOnce(Outcome)>;
@@ -464,10 +465,7 @@ fn blob_response(url: &[u8], requester: Option<&[u8]>) -> Option<Response> {
     let resolve = lock(&BLOB_RESOLVER).filter(|_| url.starts_with(b"blob:"))?;
     let mut resp = Response::new();
     resp.final_url = Some(cstr(url));
-    let reachable = requester
-        .filter(|requester| !requester.is_empty())
-        .is_none_or(|requester| southstar_url::bytes::blob_url_reachable(url, requester));
-    match resolve(url).filter(|_| reachable) {
+    match resolve(url, requester) {
         Some((bytes, content_type)) => {
             resp.body.extend_from_slice(&bytes);
             resp.status = 200;
@@ -522,7 +520,10 @@ fn request_tapped(
     done: impl FnOnce(Outcome) + 'static,
 ) {
     let callback = Callback::register(Box::new(done));
-    if let Some(resp) = blob_response(req.url, req.top_url) {
+    if let Some(resp) = blob_response(
+        req.url,
+        crate::request::requesting_document(req.headers, req.top_url),
+    ) {
         callback.complete(Ok(resp));
         return;
     }
@@ -673,10 +674,18 @@ pub fn fetch_blocking(url: &CStr, top_url: Option<&CStr>) -> Option<Response> {
 }
 
 pub fn download_blocking(url: &CStr, top_url: Option<&CStr>, max_bytes: u64) -> Option<Response> {
+    if url::is_http_or_https(url.to_bytes()) && crate::safety::blocks_navigation(url.to_bytes()) {
+        return Some(Response::with_error(
+            url.to_bytes(),
+            0,
+            b"download from a blocked site stopped",
+        ));
+    }
     request_blocking(&FetchRequest {
         url: url.to_bytes(),
         top_url: top_url.map(CStr::to_bytes),
         method: Some(b"GET"),
+        headers: &[crate::request::DOWNLOAD_LINE.to_vec()],
         max_bytes: Some(max_bytes),
         ..FetchRequest::default()
     })

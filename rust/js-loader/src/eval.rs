@@ -238,8 +238,9 @@ pub(crate) fn load_module(
     scope: &mut Scope<'_>,
     name: &CStr,
     json: bool,
+    nonced: bool,
 ) -> Result<Value, Value> {
-    let body = crate::fetch::module_source(js, scope, name, json)?;
+    let body = crate::fetch::module_source(js, scope, name, json, nonced)?;
     let module = if json {
         let text = source_text(&body);
         let label = String::from_utf8_lossy(name.to_bytes()).into_owned();
@@ -358,6 +359,15 @@ pub(crate) fn eval_script_source(
     let is_module = kind != ScriptKind::Classic;
     let external = kind == ScriptKind::ExternalModule;
     let realm = js.node_realm(script);
+    let runs_in = realm.unwrap_or_else(|| {
+        if is_module {
+            js.module_realm()
+        } else {
+            js.main_realm()
+        }
+    });
+    let unnamed = if is_module { c"module" } else { c"inline" };
+    js.note_nonced_script(script, runs_in, or_default(origin, unnamed));
     let Some(realm) = realm.filter(|&realm| realm != js.main_realm()) else {
         if is_module {
             eval_module(js, source, origin, external);

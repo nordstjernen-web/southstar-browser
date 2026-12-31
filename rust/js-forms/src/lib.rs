@@ -110,7 +110,7 @@ fn collect_listed(
 
 pub(crate) fn listed_controls(form: Element, include_image: bool) -> Vec<Element> {
     let mut out = Vec::new();
-    collect_listed(form, form.root(), include_image, 0, &mut out);
+    collect_listed(form, form.document_root(), include_image, 0, &mut out);
     out
 }
 

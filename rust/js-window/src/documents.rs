@@ -7,13 +7,36 @@ use southstar_dom::{Kind, Node};
 use southstar_js_engine::{Scope, Value};
 use southstar_unicode::until_nul;
 
-use crate::ffi;
+use crate::ffi::{self, Js};
 
 fn as_document(node: Option<Node<'static>>) -> Option<Node<'static>> {
     node.filter(|n| n.kind() == Kind::Document)
 }
 
+fn own_document(js: Js, window: &Value) -> Option<Node<'static>> {
+    if js.is_null() || !window.is_object() {
+        return None;
+    }
+    let forwarded = crate::message::forward_of(js, window);
+    let window = if forwarded.is_object() {
+        &forwarded
+    } else {
+        window
+    };
+    if let Some(frame) = ffi::frame_node(js, window) {
+        return as_document(ffi::frame_document(Some(frame.node())));
+    }
+    if crate::message::is_main_window(js, window) {
+        return crate::window_events::top_document(ffi::current_document(js));
+    }
+    None
+}
+
 pub(crate) fn document_for(scope: &mut Scope<'_>, window: &Value) -> Option<Node<'static>> {
+    let js = ffi::js_of(scope);
+    if let Some(doc) = own_document(js, window) {
+        return Some(doc);
+    }
     if window.is_object() {
         let doc = scope
             .get(window, "document")
@@ -22,14 +45,7 @@ pub(crate) fn document_for(scope: &mut Scope<'_>, window: &Value) -> Option<Node
             return Some(doc);
         }
     }
-    let js = ffi::js_of(scope);
-    if js.is_null() {
-        return None;
-    }
-    if let Some(doc) = as_document(ffi::iframe_document(js)) {
-        return Some(doc);
-    }
-    ffi::current_document(js)
+    southstar_js_runtime::api::realm_document(scope)
 }
 
 fn frame_document(

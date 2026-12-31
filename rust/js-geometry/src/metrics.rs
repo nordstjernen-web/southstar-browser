@@ -210,7 +210,7 @@ fn is_fixed(js: ffi::Js, n: Element) -> bool {
 }
 
 fn ancestors(n: Element) -> impl Iterator<Item = Element> {
-    core::iter::successors(n.parent(), |p| p.parent())
+    southstar_dom::ancestors_in_document(n)
 }
 
 fn offset_parent_origin(scope: &mut Scope<'_>, this: &Value) -> (f64, f64) {

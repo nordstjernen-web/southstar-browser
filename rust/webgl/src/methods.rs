@@ -335,6 +335,12 @@ pub(crate) fn get_parameter(s: &mut Scope<'_>, this: &Value, a: &[Value]) -> JsR
             Ok(Value::boolean(gl::is_enabled(pname) != 0))
         }
         COMPRESSED_TEXTURE_FORMATS => uint_array(s, &[]),
+        UNPACK_COLORSPACE_CONVERSION_WEBGL => Ok(uint_value(BROWSER_DEFAULT_WEBGL)),
+        MAX_CLIENT_WAIT_TIMEOUT_WEBGL if v2 => Ok(Value::int(0)),
+        _ if !limits::is_integer_parameter(pname, v2) => {
+            g.st.borrow_mut().injected_error = INVALID_ENUM;
+            Ok(Value::null())
+        }
         _ => {
             let mut v = [0i32; 32];
             gl::get_integers(pname, &mut v);
@@ -456,9 +462,9 @@ pub(crate) fn shader_source(s: &mut Scope<'_>, this: &Value, a: &[Value]) -> JsR
     if let Some(source) = bytes(s, &a[1])
         && source.len() <= MAX_SHADER
     {
-        let checked = match essl::violation(&source, g.version) {
-            Some(reason) => essl::rejected_source(reason),
-            None => with_version_prefix(source),
+        let checked = match essl::checked(source, g.version) {
+            Ok(source) => with_version_prefix(source),
+            Err(reason) => essl::rejected_source(reason),
         };
         gl::shader_source(name(a, 0, KIND_SHADER), &checked);
     }

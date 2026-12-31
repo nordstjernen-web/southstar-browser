@@ -244,6 +244,10 @@ impl Js {
         *prevented = glib::boolean(was_prevented);
     }
 
+    pub fn follow_frame_link(self, link: Node) -> bool {
+        southstar_js_focus::follow_frame_link(self.page(), link)
+    }
+
     pub fn click_activate(self, node: Node) -> bool {
         southstar_js_forms::click_activate(self.handle(), node)
     }

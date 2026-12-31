@@ -6,6 +6,7 @@
 use core::ffi::{CStr, c_int};
 pub(crate) use southstar_js_runtime::api::unwrap_element as unwrap;
 use southstar_unicode::c_string_until_nul;
+use std::ffi::CString;
 
 use southstar_dom::Node;
 use southstar_js_engine::{Scope, ScriptOptions, Value};
@@ -182,6 +183,12 @@ impl Js {
         api::budget_leave(self.ptr(), budget);
     }
 
+    pub fn download_name(self, link: Element, url: &[u8]) -> CString {
+        southstar_dom::sandbox::download_name(link, &api::top_url(self.ptr()), url)
+            .map(CStr::to_owned)
+            .unwrap_or_default()
+    }
+
     pub fn request_download(self, url: &[u8], filename: &CStr) -> bool {
         api::request_download(self.ptr(), &c_string_until_nul(url), Some(filename))
     }
@@ -192,6 +199,11 @@ impl Js {
 
     pub fn navigate(self, url: &[u8]) {
         api::navigate(self.ptr(), &c_string_until_nul(url), false);
+    }
+
+    pub fn follow_link_in_own_frame(self, anchor: Element, url: Option<&[u8]>) -> bool {
+        let url = url.map(c_string_until_nul);
+        southstar_js_frames::follow_link_in_own_frame(self.ptr(), anchor, url.as_deref())
     }
 
     pub fn follow_link_target(self, anchor: Element, url: &[u8]) -> LinkTarget {
@@ -472,4 +484,13 @@ fn forget_subtree(js: Option<Page>, root: Node<'_>) {
     if let Some(root) = root.downgrade().get() {
         crate::forget_subtree(Js::of(js), root);
     }
+}
+
+pub fn follow_frame_link(js: Option<Page>, link: Node<'_>) -> bool {
+    let js = Js(js);
+    !js.is_null()
+        && link
+            .downgrade()
+            .get()
+            .is_some_and(|link| crate::activation::follow_frame_link(js, link))
 }

@@ -975,6 +975,20 @@ fn fetch_script(
         Some(body) if response.status == 200 && body.len() <= SCRIPT_BYTES_MAX => {
             let final_url = response.final_url.unwrap_or_else(|| url.to_owned());
             script_url_allowed(base, &final_url, allow_cross_origin).map_err(Some)?;
+            let service_worker = host.is_service_worker && !allow_cross_origin;
+            if service_worker && response.redirected {
+                return Err(Some(
+                    "the service worker script is behind a redirect".into(),
+                ));
+            }
+            if ffi::url_is_http_or_https(&final_url)
+                && !response.is_javascript
+                && (service_worker || response.nosniff)
+            {
+                return Err(Some(
+                    "the script does not have a JavaScript MIME type".into(),
+                ));
+            }
             Ok((script_text(&body), final_url))
         }
         _ => Err(Some(response.error.unwrap_or_else(|| {
@@ -1294,6 +1308,7 @@ pub(crate) struct Resolved {
     pub inline_script: Option<String>,
     pub fails: bool,
     pub opaque: bool,
+    pub owner_opaque: bool,
     pub is_module: bool,
     pub name: Option<String>,
     pub current: Option<String>,
@@ -1323,10 +1338,12 @@ pub(crate) fn resolve_script(
     let raw = scope.to_string(raw)?;
     let mut inline_script = None;
     let mut fails = false;
-    let mut opaque = false;
+    let owner_opaque = ffi::caller_is_opaque(js, scope);
+    let mut opaque = owner_opaque;
     let base = ffi::doc_base_url(js).filter(|b| !b.is_empty());
     let url = if raw.starts_with("blob:") {
-        match ffi::blob_url_lookup(js, &raw, base.as_deref()) {
+        let requester = ffi::requester(js, scope);
+        match ffi::blob_url_lookup(js, &raw, requester.as_deref()) {
             Some(bytes) => inline_script = Some(script_text(&bytes)),
             None => fails = true,
         }
@@ -1356,6 +1373,9 @@ pub(crate) fn resolve_script(
     }
     let name = option_string(scope, options, "name");
     let current = ffi::current_url(js);
+    if owner_opaque && inline_script.is_none() {
+        fails = true;
+    }
     if inline_script.is_none()
         && !fails
         && let Err(error) = script_url_allowed(current.as_deref(), &url, false)
@@ -1373,6 +1393,7 @@ pub(crate) fn resolve_script(
         inline_script,
         fails,
         opaque,
+        owner_opaque,
         is_module,
         name,
         current,

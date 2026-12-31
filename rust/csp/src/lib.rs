@@ -423,6 +423,16 @@ impl Policy {
         inline_fallback_allows(list)
     }
 
+    fn uses_script_nonces(&self) -> bool {
+        self.inline_script_sources()
+            .is_some_and(|list| list.iter().any(|source| source.starts_with(NONCE_PREFIX)))
+    }
+
+    fn script_nonce_matches(&self, nonce: &[u8]) -> bool {
+        self.inline_script_sources()
+            .is_some_and(|list| list.iter().any(|source| nonce_token_matches(source, nonce)))
+    }
+
     fn inline_event_handler_allowed(&self) -> bool {
         self.inline_script_sources()
             .is_none_or(inline_fallback_allows)
@@ -461,6 +471,29 @@ impl Csp {
             || self.policies.iter().all(|policy| {
                 policy.allows(kind, resource_url, document_url, nonce, parser_inserted)
             })
+    }
+
+    pub fn script_nonce_valid(&self, nonce: &[u8]) -> bool {
+        let mut nonced = self
+            .policies
+            .iter()
+            .filter(|policy| policy.uses_script_nonces())
+            .peekable();
+        !nonce.is_empty()
+            && nonced.peek().is_some()
+            && nonced.all(|policy| policy.script_nonce_matches(nonce))
+    }
+
+    pub fn import_allowed(
+        &self,
+        resource_url: &CStr,
+        document_url: Option<&CStr>,
+        importer_nonced: bool,
+    ) -> bool {
+        self.policies.iter().all(|policy| {
+            (importer_nonced && policy.uses_script_nonces())
+                || policy.allows(SCRIPT, resource_url, document_url, None, false)
+        })
     }
 
     pub fn inline_script_allowed(&self, body: &[u8], nonce: Option<&[u8]>) -> bool {

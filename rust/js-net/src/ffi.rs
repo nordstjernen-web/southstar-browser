@@ -497,6 +497,12 @@ impl Js {
             .filter(|url| !url.is_empty())
     }
 
+    pub fn requester(self, realm: Realm) -> Option<Vec<u8>> {
+        api::realm_requester(self.ptr(), realm.0)
+            .map(CString::into_bytes)
+            .filter(|url| !url.is_empty())
+    }
+
     pub fn partition_url(self) -> Option<Vec<u8>> {
         let top = api::top_url(self.ptr()).into_bytes();
         if top.is_empty() {
@@ -671,7 +677,7 @@ impl Request {
         headers.push(self.credentials.header().to_vec());
         headers.push(southstar_net::CORS_MODE_LINE.to_vec());
         if let Some(document) = &self.document {
-            headers.push([&b"X-ND-Document: "[..], document.to_bytes()].concat());
+            headers.push(southstar_net::document_line(document.to_bytes()));
         }
         let request = southstar_net::FetchRequest {
             url: self.url.to_bytes(),

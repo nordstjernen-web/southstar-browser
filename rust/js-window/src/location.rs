@@ -106,7 +106,7 @@ fn navigate_unless_fragment(js: Js, target: &[u8]) {
 
 fn set_href(scope: &mut Scope<'_>, _this: &Value, args: &[Value]) -> Result<Value, Value> {
     let js = ffi::js_of(scope);
-    if js.is_null() || !ffi::can_navigate(js) {
+    if js.is_null() || !ffi::can_navigate(js) || !ffi::may_navigate_page(scope) {
         return Ok(Value::undefined());
     }
     let value = args.first().cloned().unwrap_or_else(Value::undefined);
@@ -129,7 +129,7 @@ fn assign(scope: &mut Scope<'_>, _this: &Value, args: &[Value]) -> Result<Value,
     let Some(value) = args.first() else {
         return Ok(Value::undefined());
     };
-    if js.is_null() || !ffi::can_navigate(js) {
+    if js.is_null() || !ffi::can_navigate(js) || !ffi::may_navigate_page(scope) {
         return Ok(Value::undefined());
     }
     let Some(target) = text_of(scope, value) else {
@@ -145,7 +145,7 @@ fn assign(scope: &mut Scope<'_>, _this: &Value, args: &[Value]) -> Result<Value,
 
 fn reload(scope: &mut Scope<'_>, _this: &Value, _args: &[Value]) -> Result<Value, Value> {
     let js = ffi::js_of(scope);
-    if !js.is_null() && !ffi::in_frame_load(js) {
+    if !js.is_null() && !ffi::in_frame_load(js) && ffi::may_navigate_page(scope) {
         ffi::navigate(js, &ffi::top_url(js), true);
     }
     Ok(Value::undefined())
@@ -153,7 +153,7 @@ fn reload(scope: &mut Scope<'_>, _this: &Value, _args: &[Value]) -> Result<Value
 
 fn set_hash(scope: &mut Scope<'_>, _this: &Value, args: &[Value]) -> Result<Value, Value> {
     let js = ffi::js_of(scope);
-    if js.is_null() {
+    if js.is_null() || !ffi::may_navigate_page(scope) {
         return Ok(Value::undefined());
     }
     let value = args.first().cloned().unwrap_or_else(Value::undefined);
@@ -183,7 +183,7 @@ fn set_hash(scope: &mut Scope<'_>, _this: &Value, args: &[Value]) -> Result<Valu
 
 fn set_component(scope: &mut Scope<'_>, args: &[Value], component: &str) -> Result<Value, Value> {
     let js = ffi::js_of(scope);
-    if js.is_null() {
+    if js.is_null() || !ffi::may_navigate_page(scope) {
         return Ok(Value::undefined());
     }
     let top = ffi::top_url(js);
@@ -283,7 +283,7 @@ pub(crate) fn open(scope: &mut Scope<'_>, this: &Value, args: &[Value]) -> Resul
     let Some(url) = args.first() else {
         return Ok(Value::null());
     };
-    if js.is_null() || !ffi::can_navigate(js) {
+    if js.is_null() || !ffi::can_navigate(js) || !ffi::may_open_popup(scope) {
         return Ok(Value::null());
     }
     let Some(url) = text_of(scope, url) else {

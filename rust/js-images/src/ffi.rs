@@ -84,13 +84,21 @@ fn load_addr(load: &Load) -> usize {
 pub(crate) fn cache_get(
     js: Js,
     url: &CStr,
-    top_url: &CStr,
+    document: Option<&CStr>,
     load: &Rc<Load>,
 ) -> Option<ImageRef<'static>> {
     let cache = image_cache(js)?;
     let addr = load_addr(load);
     AWAITING.with(|awaiting| awaiting.borrow_mut().insert(addr, Rc::downgrade(load)));
-    cache.get(url, Some(top_url), Some(on_image_ready), addr)
+    let top = api::top_url(js.0);
+    let top = Some(top.as_c_str()).filter(|top| !top.is_empty());
+    cache.get(
+        url,
+        top.or(document).or(Some(url)),
+        document,
+        Some(on_image_ready),
+        addr,
+    )
 }
 
 pub(crate) fn cache_peek(js: Js, url: &CStr) -> Option<ImageRef<'static>> {
@@ -123,6 +131,10 @@ fn run_ready(load: &Weak<Load>) {
 
 pub(crate) fn image_load_realm(js: Js) -> Realm {
     Realm(api::image_load_realm(js.0))
+}
+
+pub(crate) fn realm_requester(js: Js, realm: Realm) -> Option<CString> {
+    api::realm_requester(js.0, realm.0)
 }
 
 pub(crate) fn in_realm_scope<R>(js: Js, realm: Realm, f: impl FnOnce() -> R) -> R {

@@ -41,7 +41,7 @@ fn collect_text_into(node: Node, out: &mut Vec<u8>, depth: i32) {
     ) {
         return;
     }
-    for child in children(node) {
+    for child in children(node).filter(|child| !is_embedded_doc(*child)) {
         collect_text_into(child, out, depth + 1);
     }
 }

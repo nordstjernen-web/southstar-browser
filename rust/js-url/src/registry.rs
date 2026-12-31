@@ -14,6 +14,7 @@ pub type Blob = (Arc<[u8]>, Option<Vec<u8>>);
 struct Entry {
     bytes: Arc<[u8]>,
     kind: Option<Vec<u8>>,
+    creator: Vec<u8>,
 }
 
 impl Entry {
@@ -58,13 +59,14 @@ pub(crate) fn remove_page(js: Js) {
     }
 }
 
-pub(crate) fn put(js: Js, url: &[u8], bytes: &[u8], kind: Option<&[u8]>) {
+pub(crate) fn put(js: Js, url: &[u8], bytes: &[u8], kind: Option<&[u8]>, creator: Vec<u8>) {
     let js = js.key();
     let entry = Entry {
         bytes: bytes.into(),
         kind: kind
             .map(|k| c_string_until_nul(k).into_bytes())
             .filter(|k| !k.is_empty()),
+        creator,
     };
     registry()
         .urls
@@ -86,16 +88,25 @@ pub(crate) fn free_page(js: Js) {
     drop(urls);
 }
 
-pub(crate) fn lookup(js: Js, url: &[u8]) -> Option<Blob> {
-    let js = js.key();
-    registry().urls.get(&js)?.get(url).map(Entry::blob)
+fn reachable<'a>(url: &[u8], entry: &'a Entry, requester: &[u8]) -> Option<&'a Entry> {
+    southstar_url::bytes::blob_url_reachable(url, &entry.creator, requester).then_some(entry)
 }
 
-pub(crate) fn resolve(url: &[u8]) -> Option<Blob> {
+pub(crate) fn lookup(js: Js, url: &[u8], requester: &[u8]) -> Option<Blob> {
+    let js = js.key();
     let registry = registry();
-    registry
+    let entry = registry.urls.get(&js)?.get(url)?;
+    reachable(url, entry, requester).map(Entry::blob)
+}
+
+pub(crate) fn resolve(url: &[u8], requester: Option<&[u8]>) -> Option<Blob> {
+    let registry = registry();
+    let entry = registry
         .pages
         .iter()
-        .find_map(|js| registry.urls.get(js)?.get(url))
-        .map(Entry::blob)
+        .find_map(|js| registry.urls.get(js)?.get(url))?;
+    match requester.filter(|requester| !requester.is_empty()) {
+        Some(requester) => reachable(url, entry, requester).map(Entry::blob),
+        None => Some(entry.blob()),
+    }
 }

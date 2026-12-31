@@ -60,7 +60,7 @@ fn main_realm(js: Js) -> Option<Realm> {
     ffi::main_realm(js).or_else(|| ffi::current_realm(js))
 }
 
-fn is_main_window(js: Js, window: &Value) -> bool {
+pub(crate) fn is_main_window(js: Js, window: &Value) -> bool {
     main_realm(js)
         .and_then(|realm| realm.enter(|scope| scope.global()))
         .is_some_and(|global| global.same_object(window))
@@ -189,7 +189,11 @@ fn source_for(scope: &mut Scope<'_>, receiver: &Value, target: &Value, source: &
     if !source.is_object() {
         return Value::null();
     }
-    if source.same_object(receiver) || source.same_object(target) {
+    let own = forward_of(ffi::js_of(scope), source);
+    if [source, &own]
+        .into_iter()
+        .any(|window| window.same_object(receiver) || window.same_object(target))
+    {
         return receiver.clone();
     }
     let same_origin = match (origin_of(scope, source), origin_of(scope, receiver)) {
@@ -354,7 +358,9 @@ fn post(scope: &mut Scope<'_>, posted: Posted<'_>) -> Result<Value, Value> {
         source_global
     };
 
-    let event = ffi::target_make_event(scope, &target, "message");
+    let event = receiving
+        .enter(|realm_scope| ffi::target_make_event(realm_scope, &target, "message"))
+        .unwrap_or_else(|| ffi::target_make_event(scope, &target, "message"));
     set(scope, &event, "data", data);
     let origin = scope.string_from_bytes(source_origin.as_deref().unwrap_or_default());
     set(scope, &event, "origin", origin);

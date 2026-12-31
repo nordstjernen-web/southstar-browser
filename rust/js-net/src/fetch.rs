@@ -34,6 +34,7 @@ pub(crate) struct FetchState {
     resolve: Value,
     reject: Value,
     requested_url: Vec<u8>,
+    base_url: Option<Vec<u8>>,
     origin_url: Option<Vec<u8>>,
     cancellable: Option<Cancellable>,
     signal: Option<Value>,
@@ -379,7 +380,8 @@ pub(crate) fn fetch(scope: &mut Scope<'_>, this: &Value, args: &[Value]) -> JsRe
         content_type = Some(b"text/plain;charset=UTF-8".to_vec());
     }
     let csp_realm = Realm::caller(scope);
-    let top = js.document_url(csp_realm);
+    let base = js.document_url(csp_realm);
+    let top = js.requester(csp_realm);
     let partition = js.partition_url();
     let mut state = FetchState {
         realm: Realm::of(scope),
@@ -388,6 +390,7 @@ pub(crate) fn fetch(scope: &mut Scope<'_>, this: &Value, args: &[Value]) -> JsRe
         resolve,
         reject,
         requested_url: url.clone(),
+        base_url: base.clone(),
         origin_url: top.clone(),
         cancellable: None,
         signal: None,
@@ -449,14 +452,14 @@ pub(crate) fn fetch(scope: &mut Scope<'_>, this: &Value, args: &[Value]) -> JsRe
         );
         return Ok(promise);
     }
-    let send_url = top
+    let send_url = base
         .as_deref()
-        .and_then(|top| ffi::url_resolve(Some(top), &url))
+        .and_then(|base| ffi::url_resolve(Some(base), &url))
         .unwrap_or_else(|| url.clone());
     let use_method = method.unwrap_or_else(|| b"GET".to_vec());
-    let blocked_mixed = top
+    let blocked_mixed = base
         .as_deref()
-        .is_some_and(|top| crate::ascii_starts_with(top, b"https://"))
+        .is_some_and(|base| crate::ascii_starts_with(base, b"https://"))
         && crate::ascii_starts_with(&send_url, b"http://");
     let blocked_csp = !js.csp_allows_connect(csp_realm, &send_url);
     if blocked_mixed || blocked_csp {
@@ -753,9 +756,9 @@ fn deliver(delivery: Delivery) {
             end_us
         };
         let absolute = state
-            .origin_url
+            .base_url
             .as_deref()
-            .and_then(|origin| ffi::url_resolve(Some(origin), &state.requested_url));
+            .and_then(|base| ffi::url_resolve(Some(base), &state.requested_url));
         js.add_resource_timing(
             &ffi::Timing {
                 timeline: state.timeline,

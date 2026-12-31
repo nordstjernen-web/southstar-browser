@@ -54,6 +54,12 @@ fn accept_headers(dest: Dest) -> Vec<Vec<u8>> {
     southstar_net::accept_header_lines(dest as c_int)
 }
 
+fn headers_from(dest: Dest, document: Option<&CStr>) -> Vec<Vec<u8>> {
+    let mut headers = accept_headers(dest);
+    headers.extend(document.map(|document| southstar_net::document_line(document.to_bytes())));
+    headers
+}
+
 struct Request<'a> {
     url: &'a CStr,
     top_url: Option<&'a CStr>,
@@ -136,6 +142,7 @@ fn navigation_headers(user_activated: bool, initiator: Option<&CStr>) -> Vec<Vec
 pub fn fetch_blocking_with_headers(
     url: &CStr,
     top_url: Option<&CStr>,
+    document: Option<&CStr>,
     dest: Dest,
 ) -> Option<Response> {
     Request {
@@ -144,7 +151,7 @@ pub fn fetch_blocking_with_headers(
         method: b"GET",
         body: None,
         content_type: None,
-        headers: accept_headers(dest),
+        headers: headers_from(dest, document),
     }
     .blocking()
     .ok()
@@ -287,14 +294,20 @@ pub fn preload_request(url: &[u8], base: &CStr, dest: Dest) {
     .submit(None, drop);
 }
 
-pub fn request_async(url: &CStr, base: &CStr, dest: Dest, done: impl FnOnce(Outcome) + 'static) {
+pub fn request_async(
+    url: &CStr,
+    base: &CStr,
+    document: Option<&CStr>,
+    dest: Dest,
+    done: impl FnOnce(Outcome) + 'static,
+) {
     Request {
         url,
         top_url: Some(base),
         method: b"GET",
         body: None,
         content_type: None,
-        headers: accept_headers(dest),
+        headers: headers_from(dest, document),
     }
     .submit(None, done);
 }

@@ -56,7 +56,8 @@ fn blob_type(scope: &mut Scope<'_>, blob: &Value) -> Option<Vec<u8>> {
 fn register(scope: &mut Scope<'_>, js: Js, url: &[u8], object: &Value) {
     let bytes = blob_bytes(scope, object);
     let kind = blob_type(scope, object);
-    crate::registry::put(js, url, &bytes, kind.as_deref());
+    let creator = ffi::requester(scope, js);
+    crate::registry::put(js, url, &bytes, kind.as_deref(), creator);
 }
 
 pub(crate) fn create_object_url(scope: &mut Scope<'_>, _this: &Value, args: &[Value]) -> JsResult {

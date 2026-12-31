@@ -7,14 +7,14 @@ use std::ffi::CStr;
 use std::rc::Rc;
 
 use southstar_csp::Csp;
-use southstar_dom::Node;
+use southstar_dom::{Node, sandbox};
 use southstar_js_engine::{ContextHandle, Scope, Value};
 use southstar_js_runtime::api::Page;
 
 use crate::ffi::ctx::Ctx;
 use crate::ffi::{Js, frame_node, scope_ctx};
 use crate::realm::frame_of;
-use crate::{cloner, origin, owner, page, pristine, queue, realm, sandbox, schedule};
+use crate::{cloner, origin, owner, page, pristine, queue, realm, schedule};
 
 fn live(js: Option<Page>) -> Option<Js> {
     let js = Js::of(js);
@@ -165,4 +165,16 @@ pub use crate::submit::LinkTarget;
 
 pub fn follow_link_target(js: Option<Page>, anchor: Node<'_>, url: &CStr) -> LinkTarget {
     crate::submit::follow_link_target(Js::of(js), anchor, url)
+}
+
+pub fn follow_link_in_own_frame(js: Option<Page>, anchor: Node<'_>, url: Option<&CStr>) -> bool {
+    crate::submit::follow_link_in_own_frame(Js::of(js), anchor, url)
+}
+
+pub fn may_navigate_page(js: Option<Page>, realm: Option<ContextHandle>) -> bool {
+    crate::submit::may_navigate_page(Js::of(js), realm.and_then(Ctx::from_handle))
+}
+
+pub fn may_open_popup(js: Option<Page>, realm: Option<ContextHandle>) -> bool {
+    crate::submit::may_open_popup(Js::of(js), realm.and_then(Ctx::from_handle))
 }

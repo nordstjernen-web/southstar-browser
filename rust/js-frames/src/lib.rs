@@ -21,7 +21,6 @@ mod pristine;
 mod queue;
 mod realm;
 mod restore;
-mod sandbox;
 mod schedule;
 mod scripts;
 mod submit;

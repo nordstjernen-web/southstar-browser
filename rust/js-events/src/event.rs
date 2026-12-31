@@ -354,6 +354,11 @@ pub(crate) fn bind_methods(scope: &mut Scope<'_>, event: &Value) {
 }
 
 pub(crate) fn make_event(scope: &mut Scope<'_>, kind: &str, target: Option<Element>) -> Value {
+    ffi::with_target_realm(scope, target, |scope| build_event(scope, kind, target))
+        .unwrap_or_else(Value::undefined)
+}
+
+fn build_event(scope: &mut Scope<'_>, kind: &str, target: Option<Element>) -> Value {
     let event = ffi::new_event(scope);
     let kind_value = scope.string(kind);
     set(scope, &event, "type", kind_value);
@@ -428,14 +433,18 @@ pub(crate) fn composed_path(scope: &mut Scope<'_>, this: &Value, _: &[Value]) ->
 }
 
 pub(crate) fn adopt_interface(scope: &mut Scope<'_>, event: &Value, iface: &str) {
-    let global = scope.global();
-    let ctor = get(scope, &global, iface);
-    if ctor.is_object() {
-        let proto = get(scope, &ctor, "prototype");
-        if proto.is_object() {
-            let _ = scope.set_prototype(event, &proto);
+    let target = get(scope, event, "target");
+    let target = ffi::unwrap_node(&target);
+    ffi::with_target_realm(scope, target, |scope| {
+        let global = scope.global();
+        let ctor = get(scope, &global, iface);
+        if ctor.is_object() {
+            let proto = get(scope, &ctor, "prototype");
+            if proto.is_object() {
+                let _ = scope.set_prototype(event, &proto);
+            }
         }
-    }
+    });
 }
 
 pub(crate) fn empty_array(scope: &mut Scope<'_>, _: &Value, _: &[Value]) -> JsResult {

@@ -21,6 +21,7 @@ use boa_engine::module::{
 use boa_engine::object::builtins::{JsFunction, JsPromise};
 use boa_engine::prelude::{Finalize, JsData, Trace};
 use boa_engine::realm::{Realm, WeakRealm};
+use boa_engine::vm::SourcePath;
 use boa_engine::{Context, JsError, JsNativeError, JsObject, JsResult, JsString, JsValue, Module};
 
 use super::{Compiled, Scope, Value};
@@ -865,6 +866,20 @@ impl Scope<'_> {
             .get_function_realm(self.cx())
             .map_err(|error| self.error(error))?;
         Ok(handle_of_realm(self.cx(), &realm))
+    }
+
+    pub fn script_caller_handle(&mut self) -> Option<ContextHandle> {
+        let depth = self.cx().frame_depth();
+        let cx = self.cx();
+        let scripted = (1..depth).any(|index| {
+            cx.frame_source_path(index)
+                .is_some_and(|path| !matches!(path, SourcePath::None))
+        });
+        if !scripted {
+            return None;
+        }
+        let realm = self.cx().script_realm().clone();
+        Some(handle_of_realm(self.cx(), &realm))
     }
 
     pub fn is_running_script(&mut self) -> bool {

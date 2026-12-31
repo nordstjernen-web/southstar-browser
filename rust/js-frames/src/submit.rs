@@ -3,14 +3,16 @@
 //! Copyright 2026 Andreas Røsdal
 //! SPDX-License-Identifier: LicenseRef-NSL-1.0 OR GPL-3.0-or-later
 
+use std::borrow::Cow;
 use std::ffi::{CStr, CString};
 
-use southstar_dom::{Kind, Node, ancestors, ancestors_and_self, children};
+use southstar_dom::{Kind, Node, ancestors, ancestors_and_self, children, sandbox};
 
+use crate::ffi::ctx::Ctx;
 use crate::ffi::{self, Js, form, load};
 use crate::page::{self, Navigation};
 use crate::realm::frame_of;
-use crate::{sandbox, schedule};
+use crate::schedule;
 
 const MAX_DEPTH: usize = 512;
 
@@ -93,29 +95,50 @@ fn target_name<'a>(form: Node<'a>, button: Option<Node<'a>>, doc: Node<'a>) -> &
     target.map_or(&[][..], |target| target.to_bytes().trim_ascii())
 }
 
-fn target_frame<'a>(page: Node<'a>, doc: Node<'a>, target: &[u8]) -> Option<Node<'a>> {
-    let own = frame_holding(doc);
-    if target.is_empty() || target.eq_ignore_ascii_case(b"_self") {
-        return own;
-    }
-    if target.eq_ignore_ascii_case(b"_parent") {
-        return own.and_then(document_of).and_then(frame_holding);
-    }
-    if target.starts_with(b"_") {
-        return None;
-    }
-    frame_named(page, target, 0)
+enum Destination<'a> {
+    Own,
+    Frame(Node<'a>),
+    Page,
+    Popup,
 }
 
-fn sandbox_allows(source: Node<'_>, doc: Node<'_>, frame: Option<Node<'_>>) -> bool {
-    let flags = sandbox::effective(source);
-    if flags & sandbox::ACTIVE == 0 {
-        return true;
+fn destination<'a>(page: Node<'a>, doc: Node<'a>, target: &[u8]) -> Destination<'a> {
+    let is = |keyword: &[u8]| target.eq_ignore_ascii_case(keyword);
+    if target.is_empty() || is(b"_self") {
+        return Destination::Own;
     }
-    match frame {
-        Some(frame) => frame_holding(doc) == Some(frame) || ancestors(frame).any(|a| a == doc),
-        None => flags & sandbox::ALLOW_TOP_NAVIGATION != 0,
+    if is(b"_top") {
+        return Destination::Page;
     }
+    if is(b"_parent") {
+        return match frame_holding(doc) {
+            Some(own) => document_of(own)
+                .and_then(frame_holding)
+                .map_or(Destination::Page, Destination::Frame),
+            None => Destination::Own,
+        };
+    }
+    if target.starts_with(b"_") {
+        return Destination::Popup;
+    }
+    frame_named(page, target, 0).map_or(Destination::Popup, Destination::Frame)
+}
+
+fn sandbox_allows(js: Js, source: Node<'_>, doc: Node<'_>, to: &Destination<'_>) -> bool {
+    match to {
+        Destination::Own => true,
+        Destination::Frame(frame) => {
+            sandbox::effective(source) & sandbox::ACTIVE == 0
+                || frame_holding(doc) == Some(*frame)
+                || ancestors(*frame).any(|a| a == doc)
+        }
+        Destination::Page => may_leave(js, source),
+        Destination::Popup => !sandbox::blocks_popups(source) && may_leave(js, source),
+    }
+}
+
+fn may_leave(js: Js, source: Node<'_>) -> bool {
+    !sandbox::blocks_page_navigation(source, ffi::has_transient_activation(js))
 }
 
 pub enum LinkTarget {
@@ -131,49 +154,102 @@ pub(crate) fn follow_link_target(js: Js, anchor: Node<'_>, url: &CStr) -> LinkTa
     let (Some(doc), Some(page)) = (document_of(anchor), top_document(anchor)) else {
         return LinkTarget::Unhandled;
     };
-    let target = target_name(anchor, None, doc);
-    if target.is_empty()
-        || target.eq_ignore_ascii_case(b"_self")
-        || target.eq_ignore_ascii_case(b"_blank")
-    {
-        return LinkTarget::Unhandled;
-    }
-    let own = frame_holding(doc);
-    let frame = if target.eq_ignore_ascii_case(b"_top") {
-        None
-    } else if target.eq_ignore_ascii_case(b"_parent") {
-        match own {
-            Some(own) => document_of(own).and_then(frame_holding),
-            None => return LinkTarget::Unhandled,
-        }
-    } else if target.starts_with(b"_") {
-        return LinkTarget::Unhandled;
-    } else {
-        match frame_named(page, target, 0) {
-            Some(frame) => Some(frame),
-            None => return LinkTarget::Unhandled,
-        }
-    };
-    if !sandbox_allows(anchor, doc, frame) {
+    let to = destination(page, doc, target_name(anchor, None, doc));
+    if !sandbox_allows(js, anchor, doc, &to) {
         return LinkTarget::Navigated;
     }
-    let Some(frame) = frame else {
-        return if own.is_some() {
-            LinkTarget::Top
-        } else {
-            LinkTarget::Unhandled
-        };
-    };
-    navigate_frame(js, frame, url, None);
-    LinkTarget::Navigated
+    match to {
+        Destination::Frame(frame) => {
+            navigate_frame(js, frame, link_navigation(js, anchor, url));
+            LinkTarget::Navigated
+        }
+        Destination::Page | Destination::Popup if frame_holding(doc).is_some() => LinkTarget::Top,
+        _ => LinkTarget::Unhandled,
+    }
 }
 
-pub(crate) fn navigate_frame(js: Js, frame: Node<'_>, url: &CStr, form_body: Option<Vec<u8>>) {
+pub(crate) fn follow_link_in_own_frame(js: Js, anchor: Node<'_>, url: Option<&CStr>) -> bool {
+    let Some((doc, own)) = document_of(anchor).and_then(|doc| Some((doc, frame_holding(doc)?)))
+    else {
+        return false;
+    };
+    let Some(url) = url.filter(|_| !js.is_null() && !ffi::halted(js)) else {
+        return true;
+    };
+    let bytes = url.to_bytes();
+    let loadable = load::is_http_or_https(Some(url))
+        || bytes
+            .get(..5)
+            .is_some_and(|scheme| scheme.eq_ignore_ascii_case(b"data:"));
+    let shown = document_url(js, doc);
+    let fragment_only = bytes.contains(&b'#')
+        && shown.is_some_and(|shown| without_fragment(&shown) == without_fragment(url));
+    if loadable && !fragment_only {
+        navigate_frame(js, own, link_navigation(js, anchor, url));
+    }
+    true
+}
+
+fn without_fragment(url: &CStr) -> &[u8] {
+    let bytes = url.to_bytes();
+    let end = bytes.iter().position(|&byte| byte == b'#');
+    &bytes[..end.unwrap_or(bytes.len())]
+}
+
+pub(crate) fn may_navigate_frame(js: Js, from: Node<'_>, target: Option<Node<'_>>) -> bool {
+    match target {
+        Some(target) => {
+            sandbox::effective(from) & sandbox::ACTIVE == 0
+                || ancestors_and_self(target).any(|a| a == from)
+        }
+        None => !sandbox::blocks_page_navigation(from, ffi::has_transient_activation(js)),
+    }
+}
+
+pub(crate) fn may_navigate_page(js: Js, realm: Option<Ctx>) -> bool {
+    let activated = ffi::has_transient_activation(js);
+    let blocked = |frame: Node<'_>| sandbox::blocks_page_navigation(frame, activated);
+    match realm {
+        Some(realm) => page::frame_of_realm(js, realm)
+            .and_then(ffi::frame_node)
+            .is_none_or(|frame| !blocked(frame)),
+        None => !page::realms(js)
+            .into_iter()
+            .filter_map(|(frame, _)| ffi::frame_node(frame))
+            .any(blocked),
+    }
+}
+
+pub(crate) fn may_open_popup(js: Js, realm: Option<Ctx>) -> bool {
+    let blocked = |frame: Node<'_>| sandbox::blocks_popups(frame);
+    match realm {
+        Some(realm) => page::frame_of_realm(js, realm)
+            .and_then(ffi::frame_node)
+            .is_none_or(|frame| !blocked(frame)),
+        None => !page::realms(js)
+            .into_iter()
+            .filter_map(|(frame, _)| ffi::frame_node(frame))
+            .any(blocked),
+    }
+}
+
+fn requesting_document(js: Js, node: Node<'_>) -> Option<CString> {
+    sandbox::requester(node)
+        .map(Cow::into_owned)
+        .or_else(|| Some(load::top_url(js)))
+}
+
+fn link_navigation(js: Js, anchor: Node<'_>, url: &CStr) -> Navigation {
+    Navigation {
+        url: url.to_owned(),
+        form_body: None,
+        initiator: requesting_document(js, anchor),
+    }
+}
+
+pub(crate) fn navigate_frame(js: Js, frame: Node<'_>, navigation: Navigation) {
     page::update_frame(js, frame_of(frame), |entry| {
-        entry.navigation = Some(Navigation {
-            url: url.to_owned(),
-            form_body,
-        });
+        entry.navigation = Some(navigation);
     });
     schedule::schedule(js, frame, true);
 }
@@ -226,6 +302,7 @@ fn navigation_for(
         return Some(Navigation {
             url: action,
             form_body: Some(data),
+            initiator: requesting_document(js, form_node),
         });
     }
     let mut url = without_query_or_fragment(&action).to_vec();
@@ -234,6 +311,7 @@ fn navigation_for(
     Some(Navigation {
         url: CString::new(url).ok()?,
         form_body: None,
+        initiator: requesting_document(js, form_node),
     })
 }
 
@@ -247,15 +325,20 @@ pub(crate) fn submit_into_frame(js: Js, form_node: Node<'_>, submitter: Option<N
     };
     let button = submitter.filter(|submitter| is_submit_button(*submitter));
     let target = target_name(form_node, button, doc);
-    let Some(frame) = target_frame(page, doc, target) else {
-        return false;
-    };
-    if !sandbox_allows(form_node, doc, Some(frame)) {
+    let to = destination(page, doc, target);
+    if sandbox::blocks_forms(form_node) || !sandbox_allows(js, form_node, doc, &to) {
         return true;
     }
-    let Some(navigation) = navigation_for(js, form_node, submitter, doc) else {
+    let frame = match to {
+        Destination::Own => frame_holding(doc),
+        Destination::Frame(frame) => Some(frame),
+        Destination::Page | Destination::Popup => None,
+    };
+    let Some(frame) = frame else {
         return false;
     };
-    navigate_frame(js, frame, &navigation.url, navigation.form_body);
+    if let Some(navigation) = navigation_for(js, form_node, submitter, doc) {
+        navigate_frame(js, frame, navigation);
+    }
     true
 }

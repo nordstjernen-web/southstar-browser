@@ -89,7 +89,7 @@ fn radio_group_required(radio: Element) -> bool {
     if radio.attr(c"required").is_some() {
         return true;
     }
-    radio_group_has_required(radio.root(), form_owner(radio), name, 0)
+    radio_group_has_required(radio.document_root(), form_owner(radio), name, 0)
 }
 
 fn control_value(node: Element, tag: &[u8]) -> Vec<u8> {
@@ -203,7 +203,7 @@ fn compute(node: Option<Element>) -> Flags {
                     && !controls::readonly_bars_validation(node)))
     };
     let text = cstring(&value);
-    if required && controls::value_missing(node, Some(&text), Some(node.root())) {
+    if required && controls::value_missing(node, Some(&text), Some(node.document_root())) {
         flags.value_missing = true;
         return flags;
     }
@@ -363,7 +363,7 @@ pub fn check_validity(scope: &mut Scope<'_>, this: &Value, _args: &[Value]) -> J
     let page = Page::of(scope);
     if let Some(form) = node.filter(|n| (*n).is_tag(southstar_dom::Tag::Form)) {
         let mut bad = Vec::new();
-        collect_invalid(form, form.root(), 0, &mut bad);
+        collect_invalid(form, form.document_root(), 0, &mut bad);
         if let Some(page) = page {
             for control in &bad {
                 page.dispatch_event(*control, c"invalid");

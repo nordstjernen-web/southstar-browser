@@ -16,6 +16,7 @@ pub mod internals;
 pub mod node;
 mod owned;
 mod reclaim;
+pub mod sandbox;
 pub mod select;
 pub mod serialize;
 pub mod shadow;
@@ -46,6 +47,16 @@ pub fn children(node: Node<'_>) -> impl Iterator<Item = Node<'_>> {
 
 pub fn ancestors(node: Node<'_>) -> impl Iterator<Item = Node<'_>> {
     core::iter::successors(node.parent(), |parent| parent.parent())
+}
+
+pub fn ancestors_in_document(node: Node<'_>) -> impl Iterator<Item = Node<'_>> {
+    core::iter::successors(document_parent(node), |parent| document_parent(*parent))
+}
+
+fn document_parent(node: Node<'_>) -> Option<Node<'_>> {
+    (node.kind() != Kind::Document)
+        .then(|| node.parent())
+        .flatten()
 }
 
 pub fn ancestors_and_self(node: Node<'_>) -> impl Iterator<Item = Node<'_>> {

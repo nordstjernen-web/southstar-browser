@@ -372,7 +372,7 @@ fn replace_prefix(url: &[u8], prefix: &[u8], with: &[u8]) -> Option<Vec<u8>> {
 }
 
 fn page_origin(js: Js, realm: Realm) -> Option<Vec<u8>> {
-    let page = js.document_url(realm)?;
+    let page = js.requester(realm)?;
     (crate::ascii_starts_with(&page, b"http://") || crate::ascii_starts_with(&page, b"https://"))
         .then(|| ffi::url_origin_from(Some(&page)))
         .flatten()
@@ -577,7 +577,7 @@ pub(crate) fn event_source_ctor(scope: &mut Scope<'_>, _this: &Value, args: &[Va
         .filter(|o| !o.is_empty())
         .unwrap_or_else(|| b"null".to_vec());
     let allow_url = js.connect_check(Realm::caller(scope));
-    let cors_allows = event_source_cors(js.document_url(Realm::caller(scope)), with_credentials);
+    let cors_allows = event_source_cors(js.requester(Realm::caller(scope)), with_credentials);
     let transport = Transport::event_source(&target, &origin, allow_url, cors_allows, &socket);
     if transport.is_none() {
         socket.pin.borrow_mut().take();

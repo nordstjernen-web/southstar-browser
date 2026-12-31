@@ -51,6 +51,12 @@ pub(crate) fn current_realm(js: Js) -> Option<Realm> {
     Realm::from_handle(api::main_context(js.ptr()))
 }
 
+impl Frame {
+    pub fn node(self) -> Node<'static> {
+        self.0
+    }
+}
+
 pub(crate) fn frame_node(js: Js, window: &Value) -> Option<Frame> {
     southstar_js_frames::frame_of_window(js.ptr(), window).map(Frame)
 }
@@ -353,10 +359,6 @@ pub(crate) fn in_main_realm_scope(js: Js, f: impl FnOnce()) {
     api::in_realm(js.ptr(), api::main_realm(js.ptr()), f);
 }
 
-pub(crate) fn iframe_document(js: Js) -> Option<Node<'static>> {
-    api::iframe_document_node(js.ptr())
-}
-
 pub(crate) fn frame_document(frame: Option<Node<'static>>) -> Option<Node<'static>> {
     frame.and_then(southstar_js_frames::iframe_document_node)
 }
@@ -372,6 +374,22 @@ pub(crate) fn casefold(text: &[u8]) -> Vec<u8> {
 
 pub(crate) fn log_line(js: Js, line: &[u8]) {
     api::log_line(js.ptr(), &c_string(line));
+}
+
+fn script_caller(scope: &mut Scope<'_>) -> Option<ContextHandle> {
+    scope.script_caller_handle()
+}
+
+pub(crate) fn may_navigate_page(scope: &mut Scope<'_>) -> bool {
+    let caller = script_caller(scope);
+    southstar_js_frames::may_navigate_page(js_of(scope).ptr(), caller)
+}
+
+pub(crate) fn may_open_popup(scope: &mut Scope<'_>) -> bool {
+    let caller = script_caller(scope);
+    let js = js_of(scope).ptr();
+    southstar_js_frames::may_open_popup(js, caller)
+        && southstar_js_frames::may_navigate_page(js, caller)
 }
 
 pub(crate) fn has_transient_activation(js: Js) -> bool {

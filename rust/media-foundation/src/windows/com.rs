@@ -569,7 +569,24 @@ impl Buffer {
 pub struct Buffer2d(Unknown);
 
 impl Buffer2d {
-    pub fn read<R>(&self, rows: usize, use_bytes: impl FnOnce(&[u8], usize) -> R) -> Option<R> {
+    fn holds(&self, width: usize, rows: usize) -> bool {
+        let mut length = 0u32;
+        let hr = call!(self, 7, fn(*mut u32) -> Hresult, &mut length);
+        succeeded(hr)
+            && width
+                .checked_mul(rows)
+                .is_some_and(|needed| needed > 0 && needed <= length as usize)
+    }
+
+    pub fn read<R>(
+        &self,
+        width: usize,
+        rows: usize,
+        use_bytes: impl FnOnce(&[u8], usize) -> R,
+    ) -> Option<R> {
+        if !self.holds(width, rows) {
+            return None;
+        }
         let mut base = ptr::null_mut();
         let mut pitch = 0i32;
         let hr = call!(
@@ -584,10 +601,11 @@ impl Buffer2d {
         }
         let result = usize::try_from(pitch)
             .ok()
-            .filter(|&pitch| pitch > 0 && !base.is_null())
-            .map(|pitch| {
-                // SAFETY: Lock2D returned a top-down surface of pitch-byte rows starting at base; the frame's rows rows are readable until Unlock2D.
-                let bytes = unsafe { core::slice::from_raw_parts(base, pitch * rows) };
+            .filter(|&pitch| pitch >= width && !base.is_null())
+            .and_then(|pitch| Some((pitch, pitch.checked_mul(rows)?)))
+            .map(|(pitch, length)| {
+                // SAFETY: Lock2D returned a top-down surface of pitch-byte rows starting at base, which holds rows rows of width bytes as holds() checked, so its length bytes are readable until Unlock2D.
+                let bytes = unsafe { core::slice::from_raw_parts(base, length) };
                 use_bytes(bytes, pitch)
             });
         call!(self, 4, fn() -> Hresult,);

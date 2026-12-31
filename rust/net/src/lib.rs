@@ -57,7 +57,7 @@ pub use forms::set_submission_charset;
 pub use netlog::{
     Snapshot as PerfSnapshot, clear as log_clear, dump as log_dump, snapshot as perf_snapshot,
 };
-pub use request::CORS_MODE_LINE;
+pub use request::{CORS_MODE_LINE, document_line};
 pub use response::{Response, Timing as ResponseTiming};
 pub use safety::{SafetyHooks, set_safety_hooks};
 pub use url::{

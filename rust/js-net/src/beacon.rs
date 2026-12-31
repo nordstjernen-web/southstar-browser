@@ -99,7 +99,7 @@ pub(crate) fn send_beacon(scope: &mut Scope<'_>, _: &Value, args: &[Value]) -> J
     let request = ffi::Request {
         url: ffi::cstring(&url),
         top: Js::of(scope).partition_url().as_deref().map(ffi::cstring),
-        document: page.as_deref().map(ffi::cstring),
+        document: Js::of(scope).requester(realm).as_deref().map(ffi::cstring),
         method: ffi::cstring(b"POST"),
         body,
         has_body,
