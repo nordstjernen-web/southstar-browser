@@ -933,7 +933,7 @@ mod macos {
     use core::ffi::{CStr, c_char, c_int, c_void};
     use core::ptr;
     use southstar_glib as glib;
-    use std::os::unix::ffi::OsStrExt;
+    use std::os::unix::ffi::{OsStrExt, OsStringExt};
 
     unsafe extern "C" {
         fn sandbox_init(profile: *const c_char, flags: u64, errorbuf: *mut *mut c_char) -> c_int;
@@ -959,12 +959,70 @@ mod macos {
         crate::seatbelt_subpath(profile, used);
     }
 
+    fn resolved(dir: &[u8]) -> Option<Vec<u8>> {
+        let path = std::fs::canonicalize(std::ffi::OsStr::from_bytes(dir)).ok()?;
+        Some(path.into_os_string().into_vec())
+    }
+
+    fn allow_runtime_dir(profile: &mut Vec<u8>) {
+        let Some(runtime) = glib_dir(glib::user_runtime_dir).filter(|dir| dir.starts_with(b"/"))
+        else {
+            return;
+        };
+        let real = resolved(&runtime);
+        let shared = [glib::user_cache_dir as fn() -> Vec<u8>, glib::home_dir]
+            .into_iter()
+            .filter_map(glib_dir)
+            .any(|dir| dir == runtime || (real.is_some() && resolved(&dir) == real));
+        if is_renderer() || shared {
+            subpath(profile, Some(&own_dir(&runtime, &[b"southstar"])));
+        } else {
+            subpath(profile, Some(&runtime));
+        }
+    }
+
+    fn allow_downloads(profile: &mut Vec<u8>) {
+        let Some(downloads) = download_dir().filter(|dir| !dir.is_empty()) else {
+            return;
+        };
+        let home = glib_dir(glib::home_dir).and_then(|home| resolved(&home));
+        let inside = match (&home, resolved(&downloads)) {
+            (Some(home), Some(real)) => crate::below_home(home, &real),
+            (home, _) => home.is_some(),
+        };
+        if inside {
+            subpath(profile, Some(&downloads));
+        } else {
+            info("sandbox: not granting a downloads directory outside the home directory");
+        }
+    }
+
+    fn apply(profile: &[u8]) -> Result<(), String> {
+        let mut text = profile.to_vec();
+        text.push(0);
+        let mut err = ptr::null_mut();
+        // SAFETY: text is NUL-terminated and outlives the call, and err is a writable local for the error string.
+        if unsafe { sandbox_init(text.as_ptr().cast(), 0, &mut err) } == 0 {
+            return Ok(());
+        }
+        if err.is_null() {
+            return Err("unknown error".to_owned());
+        }
+        // SAFETY: a non-null err is the NUL-terminated message sandbox_init allocated, freed only below.
+        let reason = unsafe { CStr::from_ptr(err) }
+            .to_string_lossy()
+            .into_owned();
+        // SAFETY: err is the message sandbox_init allocated, freed exactly once after reason copied it.
+        unsafe { sandbox_free_error(err) };
+        Err(reason)
+    }
+
     pub(super) fn sandbox_init_profile() {
         if env_flag(c"NS_NO_SANDBOX") {
             return;
         }
         let mut profile = crate::SEATBELT_HEAD.to_vec();
-        subpath(&mut profile, glib_dir(glib::user_runtime_dir).as_deref());
+        allow_runtime_dir(&mut profile);
         for get in [
             glib::user_config_dir as fn() -> Vec<u8>,
             glib::user_data_dir,
@@ -976,34 +1034,29 @@ mod macos {
         if !is_renderer() {
             let state = glib_dir(glib::user_state_dir).unwrap_or_default();
             subpath(&mut profile, Some(&own_dir(&state, &[b"southstar"])));
+            allow_downloads(&mut profile);
         }
-        subpath(&mut profile, download_dir().as_deref());
         for dir in remembered(&WRITABLE_DIRS) {
             subpath(&mut profile, Some(dir.as_bytes()));
         }
         profile.extend_from_slice(b")\n");
-        profile.push(0);
-        let mut err = ptr::null_mut();
-        // SAFETY: profile is NUL-terminated and outlives the call, and err is a writable local for the error string.
-        let rc = unsafe { sandbox_init(profile.as_ptr().cast(), 0, &mut err) };
-        if rc != 0 {
-            let reason = if err.is_null() {
-                "unknown error".to_owned()
-            } else {
-                // SAFETY: a non-null err is the NUL-terminated message sandbox_init allocated, freed only below.
-                unsafe { CStr::from_ptr(err) }
-                    .to_string_lossy()
-                    .into_owned()
-            };
-            warning(&format!(
-                "sandbox: macOS Seatbelt init failed, process is NOT filesystem-confined: {reason}"
-            ));
-            if !err.is_null() {
-                // SAFETY: err is the message sandbox_init allocated, freed exactly once after reason copied it.
-                unsafe { sandbox_free_error(err) };
+        if is_renderer() {
+            let confined = [&profile[..], crate::SEATBELT_RENDERER_TAIL].concat();
+            match apply(&confined) {
+                Ok(()) => {
+                    info("sandbox: macOS Seatbelt write and process confinement active");
+                    return;
+                }
+                Err(reason) => warning(&format!(
+                    "sandbox: macOS Seatbelt refused the process rules: {reason}"
+                )),
             }
-        } else {
-            info("sandbox: macOS Seatbelt filesystem write-confinement active");
+        }
+        match apply(&profile) {
+            Ok(()) => info("sandbox: macOS Seatbelt filesystem write-confinement active"),
+            Err(reason) => warning(&format!(
+                "sandbox: macOS Seatbelt init failed, process is NOT filesystem-confined: {reason}"
+            )),
         }
     }
 
