@@ -3,6 +3,28 @@ Changelog:
 
 Southstar Browser 1.0.14-dev:
 ======
+* Security: frames are held apart more strictly. A frame of another site no
+  longer gets the page's nodes, events, observer records or running script
+  through `getRootNode()`, `form`, `elementFromPoint()`,
+  `document.currentScript` and similar, or the page's function realm through
+  them.
+* Security: a sandboxed frame can no longer navigate the page or open windows
+  with links, forms or script unless its `sandbox` attribute allows it. A link
+  in a frame now opens in that frame instead of replacing the page.
+* Security: requests from a cross-site or sandboxed frame no longer carry the
+  page's cookies, and `blob:` URLs work only for the origin that made them.
+* Security: a service worker can be registered by the page's own origin only,
+  and its script needs a JavaScript type and must not be redirected.
+* Security: imported modules, `data:` and `blob:` ones included, are checked
+  against `script-src` of the document they run in. Modules imported by a
+  script with a valid nonce load, as the HTML standard says.
+* Security: downloads are checked against Safe Browsing, also behind a
+  redirect. The `download` attribute names files of the page's own origin only.
+* Security: WebGL checks parameter names and `#extension` directives before
+  the graphics driver sees them.
+* Security: the macOS sandbox keeps the renderer from starting programs and
+  from writing to Downloads, the 32-bit x86 Linux sandbox refuses the old
+  `mmap` call, and decoded video on Windows is checked against its buffer.
 * Dependencies updated within their version ranges: flate2 1.2.0 (gzip and
   deflate decoding, still over zlib-rs), zune-jpeg 0.5.19 with zune-core 0.5.6
   (JPEG decoding), serde_json 1.0.158, thiserror 2.0.27, bitflags 2.13.3, cc
