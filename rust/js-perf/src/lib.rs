@@ -917,9 +917,15 @@ pub(crate) fn drain(scope: &mut Scope<'_>) {
         }
         let records = observer.take_records();
         let wrapper = ffi::wrapper_value(scope, &observer).unwrap_or_else(Value::undefined);
-        let array = records_to_array(scope, &records);
-        let list = entry_list_from_array(scope, &array);
-        let Err(exception) = scope.call(&callback, &wrapper, &[list, wrapper.clone()]) else {
+        let list = ffi::with_callback_realm(scope, &callback, |scope| {
+            let array = records_to_array(scope, &records);
+            entry_list_from_array(scope, &array)
+        });
+        let Some(list) = list else {
+            continue;
+        };
+        let args = [list, wrapper.clone()];
+        let Err(exception) = ffi::call_observer(scope, &callback, &wrapper, &args) else {
             continue;
         };
         if let Some(message) = text_of(scope, &exception) {

@@ -354,7 +354,9 @@ fn post(scope: &mut Scope<'_>, posted: Posted<'_>) -> Result<Value, Value> {
         source_global
     };
 
-    let event = ffi::target_make_event(scope, &target, "message");
+    let event = receiving
+        .enter(|realm_scope| ffi::target_make_event(realm_scope, &target, "message"))
+        .unwrap_or_else(|| ffi::target_make_event(scope, &target, "message"));
     set(scope, &event, "data", data);
     let origin = scope.string_from_bytes(source_origin.as_deref().unwrap_or_default());
     set(scope, &event, "origin", origin);

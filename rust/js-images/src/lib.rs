@@ -193,6 +193,12 @@ pub(crate) fn ready_idle(load: Rc<Load>) {
     if ffi::halted(js) || !is_current(&load) {
         return;
     }
+    ffi::in_realm_scope(js, load.realm, || settle(&load));
+    ffi::request_repaint(js);
+}
+
+fn settle(load: &Load) {
+    let js = load.js;
     let Some(el) = load.el.get() else {
         return;
     };
@@ -210,13 +216,12 @@ pub(crate) fn ready_idle(load: Rc<Load>) {
     if let Some(img) = load.img.get() {
         log_failure(js, img);
         if settled(img) {
-            ffi::in_realm_scope(js, load.realm, || fire_load_once(js, el, img.failed()));
+            fire_load_once(js, el, img.failed());
             if img.loaded() {
                 ffi::mark_mutated(js);
             }
         }
     }
-    ffi::request_repaint(js);
 }
 
 pub(crate) fn fire_load_once(js: Js, node: Element, failed: bool) {

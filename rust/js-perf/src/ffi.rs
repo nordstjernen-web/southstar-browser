@@ -101,6 +101,24 @@ pub(crate) fn pin_wrapper(js: Js, observer: &Observer) -> Option<Value> {
         .flatten()
 }
 
+pub(crate) fn with_callback_realm<R>(
+    scope: &mut Scope<'_>,
+    callback: &Value,
+    f: impl FnOnce(&mut Scope<'_>) -> R,
+) -> Option<R> {
+    scope.function_handle(callback).ok()?.with(f)
+}
+
+pub(crate) fn call_observer(
+    scope: &mut Scope<'_>,
+    callback: &Value,
+    this: &Value,
+    args: &[Value],
+) -> Result<Value, Value> {
+    let js = js_of(scope);
+    api::call_observer(js.page(), scope.handle(), callback, this, args, None, false)
+}
+
 pub(crate) fn enqueue_drain(js: Js) {
     let Some(ctx) = main_context(js) else {
         return;
