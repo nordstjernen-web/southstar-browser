@@ -249,20 +249,18 @@ fn picture_of<R>(
 ) -> Option<R> {
     let buffer = sample.contiguous()?;
     let time = sample.time();
-    let rows = picture_rows(output);
-    match buffer.two_dimensional() {
-        Some(surface) => surface
-            .read(rows, |bytes, pitch| {
-                picture_view(bytes, pitch, output, time).map(|p| use_picture(&p))
-            })
-            .flatten(),
-        None => buffer
-            .read(|bytes| {
-                picture_view(bytes, output.coded_width as usize, output, time)
-                    .map(|p| use_picture(&p))
-            })
-            .flatten(),
+    let width = output.coded_width as usize;
+    let mut use_picture = Some(use_picture);
+    let mut shown = |bytes: &[u8], stride: usize| {
+        let picture = picture_view(bytes, stride, output, time)?;
+        use_picture.take().map(|use_picture| use_picture(&picture))
+    };
+    if let Some(surface) = buffer.two_dimensional()
+        && let Some(result) = surface.read(width, picture_rows(output), &mut shown)
+    {
+        return result;
     }
+    buffer.read(|bytes| shown(bytes, width)).flatten()
 }
 
 fn picture_rows(output: &VideoOutput) -> usize {
@@ -276,8 +274,9 @@ fn picture_view<'a>(
     output: &VideoOutput,
     time: Option<i64>,
 ) -> Option<Picture<'a>> {
-    let split = stride * output.coded_height as usize;
-    (bytes.len() >= stride * picture_rows(output)).then(|| Picture {
+    let split = stride.checked_mul(output.coded_height as usize)?;
+    let needed = stride.checked_mul(picture_rows(output))?;
+    (stride >= output.coded_width as usize && bytes.len() >= needed).then(|| Picture {
         luma: &bytes[..split],
         chroma: &bytes[split..],
         stride,
