@@ -31,8 +31,6 @@ Southstar Browser 1.0.14-dev:
   1.16.0 and the macro crates syn 3.0.13, proc-macro2 1.0.113 and pastey 0.2.4.
   A JPEG with an unknown Adobe color transform is now shown instead of
   rejected.
-* The source tree has the build file, threat model and guidelines that
-  Anthropic's OSS Scanner uses to look for vulnerabilities (`.oss-scanner/`).
 * Dependencies updated. `Temporal` runs on temporal_rs 1.0 and
   timezone_provider 1.0 (from 0.2.6), the first stable release of Boa's
   Temporal library, ahead of Boa itself; the Boa fork also moves to itertools
